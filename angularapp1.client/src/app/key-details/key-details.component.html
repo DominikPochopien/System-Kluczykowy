@@ -1,0 +1,144 @@
+<div class="details" [class.details--take]="mode === 'take'" [class.details--return]="mode === 'return'">
+  <header class="details__header">
+    <div class="brand-logo brand-logo--scanner">
+      <img src="assets/rekord-logo.png" alt="REKORD – Systemy Informatyczne" />
+    </div>
+    <h1 class="details__title">{{ pageTitle }}</h1>
+  </header>
+
+  @if (loading) {
+    <div class="details__card">
+      <div class="details__card-top">
+        <span></span>
+        <button class="details__back" type="button" (click)="goBack()">
+          WSTECZ
+        </button>
+      </div>
+      <p class="details__card-hint">Ładowanie danych pojazdu…</p>
+    </div>
+  } @else if (record) {
+    <div class="details__card">
+      <div class="details__card-top">
+        <div class="details__badge" [class.details__badge--return]="mode === 'return'" [class.details__badge--force]="needsForceTake">
+          {{ needsForceTake ? 'Nieoddane auto' : (mode === 'return' ? 'Oddawanie klucza' : 'Zbieranie klucza') }}
+        </div>
+        <button class="details__back" type="button" (click)="goBack()">
+          WSTECZ
+        </button>
+      </div>
+
+      <h2 class="details__card-title">Dane pojazdu</h2>
+      <p class="details__card-hint">
+        Kod QR: <strong>{{ record.qrCode }}</strong>
+      </p>
+
+      <dl class="details__list">
+        <div class="details__row">
+          <dt>Marka samochodu</dt>
+          <dd>{{ record.brand }} {{ record.model }}</dd>
+        </div>
+        <div class="details__row">
+          <dt>Rejestracja</dt>
+          <dd class="details__registration">{{ record.registration }}</dd>
+        </div>
+        <div class="details__row">
+          <dt>Typ klucza</dt>
+          <dd class="details__key-number">{{ keyKindLabel(record) }}</dd>
+        </div>
+      </dl>
+
+      @if (record.status === 'LOST') {
+        <p class="details__hint">
+          Kluczyk był oznaczony jako zagubiony. Potwierdź oddanie, aby wrócił do szafki.
+        </p>
+      }
+
+      @if (needsForceTake) {
+        <div class="details__force">
+          <p class="details__hint details__hint--warn">
+            Auto nie zostało oddane w aplikacji.<br />
+            Czy na pewno chcesz je odznaczyć i zabrać?
+          </p>
+          <label class="details__note">
+            <span class="details__note-label">Notatka (opcjonalnie)</span>
+            <textarea
+              class="details__note-input"
+              name="takeNoteDraft"
+              rows="3"
+              maxlength="2000"
+              [(ngModel)]="takeNoteDraft"
+              [disabled]="confirming"
+            ></textarea>
+          </label>
+          @if (error) {
+            <p class="details__error">{{ error }}</p>
+          }
+          <button
+            class="details__confirm details__confirm--force"
+            type="button"
+            [disabled]="confirming"
+            (click)="confirm()"
+          >
+            {{ confirming ? 'Przetwarzanie…' : 'Tak, odznacz i zabierz' }}
+          </button>
+          <button
+            class="details__confirm details__confirm--secondary"
+            type="button"
+            [disabled]="confirming"
+            (click)="goBack()"
+          >
+            Anuluj
+          </button>
+        </div>
+      } @else {
+        @if (error) {
+          <p class="details__error">{{ error }}</p>
+        }
+
+        @if (mode === 'take') {
+        <label class="details__note">
+          <span class="details__note-label">Notatka (opcjonalnie)</span>
+          <textarea
+            class="details__note-input"
+            name="takeNoteDraft"
+            rows="3"
+            maxlength="2000"
+            [(ngModel)]="takeNoteDraft"
+            [disabled]="confirming"
+          ></textarea>
+        </label>
+        }
+
+        <button
+          class="details__confirm"
+          type="button"
+          [disabled]="confirming || mode === 'auto'"
+          (click)="confirm()"
+        >
+          {{ confirming
+            ? 'Przetwarzanie…'
+            : (mode === 'return' ? 'POTWIERDŹ ODDANIE' : 'POTWIERDŹ POBRANIE') }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="details__card details__card--error">
+      <div class="details__card-top">
+        <span></span>
+        <button class="details__back" type="button" (click)="goBack()">
+          WSTECZ
+        </button>
+      </div>
+      <h2 class="details__card-title">{{ error || 'Nie znaleziono kluczyka' }}</h2>
+      <p class="details__card-hint">
+        Kod <strong>{{ code }}</strong>
+        @if (!error || error === 'Nie znaleziono kluczyka') {
+          nie jest przypisany do żadnego pojazdu.
+        }
+      </p>
+      <button class="details__confirm details__confirm--secondary" type="button" (click)="loadCar()">
+        SPRÓBUJ PONOWNIE
+      </button>
+    </div>
+  }
+</div>

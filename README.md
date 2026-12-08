@@ -184,11 +184,7 @@ Jeśli czegoś brakuje albo została wartość ze wzoru (tekst `PRZYKLADOW...`),
 
 **5. Zapora Windows.** Przy pierwszym starcie Windows zapyta o dostęp dla `AngularApp1.Server` – zaznacz **Sieci prywatne** (nie publiczne). Sieć Wi-Fi musi mieć w Windows profil **Prywatna** (Ustawienia → Sieć i Internet → Wi-Fi → właściwości). Jeśli pominiesz okno: Zabezpieczenia Windows → Zapora → *Zezwalaj aplikacji na dostęp przez zaporę*.
 
-**6. Start.** Dwuklik **`publish\URUCHOM-APLIKACJE.bat`**. Skrypt wypisuje adresy:
-- na tym komputerze: **https://localhost:5001**,
-- dla telefonów w tej samej sieci Wi-Fi: **https://&lt;IP komputera&gt;:5001** (odczytany automatycznie),
-
-i otwiera przeglądarkę, gdy aplikacja wystartuje. **Zamknięcie okna zatrzymuje aplikację.** Adres IP może się zmienić po restarcie routera – sprawdzaj go w oknie skryptu (docelowo warto ustawić stały adres w routerze).
+**6. Start.** Dwuklik **`publish\URUCHOM-APLIKACJE.bat`**. Skrypt odczytuje adres IP komputera w sieci lokalnej, wypisuje **https://&lt;IP komputera&gt;:5001** i otwiera go w przeglądarce, gdy aplikacja wystartuje. **Ten sam adres wpisujesz na telefonie** w tej samej sieci Wi-Fi. Gdy nie da się odczytać IP (brak sieci), skrypt otwiera **https://localhost:5001** – działa wtedy tylko na tym komputerze. Przeglądarka na komputerze też pokaże ostrzeżenie o certyfikacie (jest wystawiony na `localhost`) – zaakceptuj je raz. **Zamknięcie okna zatrzymuje aplikację.** Adres IP może się zmienić po restarcie routera – sprawdzaj go w oknie skryptu (docelowo warto ustawić stały adres w routerze).
 
 **7. Kody QR – przed wydrukiem etykiet.** W `angularapp1.client/src/environments/environment.ts` ustaw `publicBaseUrl` na adres, pod którym wchodzą telefony (np. `https://192.168.1.50:5001`), i zbuduj aplikację ponownie (`ZBUDUJ-EXE.bat`). Zwykły aparat telefonu otwiera adres zapisany w kodzie – po zmianie adresu (np. przejście na hosting w etapie 8) etykiety trzeba wydrukować ponownie.
 

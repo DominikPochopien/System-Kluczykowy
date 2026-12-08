@@ -1,6 +1,6 @@
 @echo off
 rem Uruchamia gotowa aplikacje z folderu publish (kopiowany tam przez ZBUDUJ-EXE.bat).
-rem Wypisuje adresy dla tego komputera i dla telefonow w tej samej sieci Wi-Fi, otwiera przegladarke.
+rem Wypisuje adres https://<IP komputera>:5001 i otwiera go w przegladarce - ten sam adres dziala na telefonie w tej samej sieci Wi-Fi.
 rem Zamkniecie tego okna zatrzymuje aplikacje.
 setlocal
 title System kluczykowy - aplikacja
@@ -11,20 +11,36 @@ set "ASPNETCORE_ENVIRONMENT=Production"
 if not exist "AngularApp1.Server.exe" goto :no_exe
 if not exist "appsettings.Production.json" goto :no_config
 
+rem Adres IP komputera w sieci lokalnej: najpierw karty z brama domyslna (Wi-Fi / Ethernet),
+rem bez kart wirtualnych (WSL, Hyper-V, Docker). PowerShell bez potokow "|", bo jest w for /f.
+set "LAN_IP="
+for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "$ok = { $_ -notlike '127.*' -and $_ -notlike '169.254.*' }; $a = @(@((Get-NetIPConfiguration -ErrorAction SilentlyContinue).Where({ $_.IPv4DefaultGateway }).ForEach({ $_.IPv4Address.IPAddress })).Where($ok)); if ($a.Count -eq 0) { $a = @(@((Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress).Where($ok)) }; $a"`) do if not defined LAN_IP set "LAN_IP=%%i"
+
+rem Przegladarka otwiera ten sam adres, ktory wpisujesz na telefonie.
+set "APP_URL=https://localhost:5001"
+if defined LAN_IP set "APP_URL=https://%LAN_IP%:5001"
+
 echo.
 echo === System kluczykowy ===
 echo.
-echo Na tym komputerze:        https://localhost:5001
-rem Najpierw adresy kart z brama domyslna (Wi-Fi / Ethernet), bez kart wirtualnych (WSL, Hyper-V, Docker).
-powershell -NoProfile -Command "$skip = { param($a) $a -like '127.*' -or $a -like '169.254.*' }; $ips = Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress } | Where-Object { -not (& $skip $_) } | Select-Object -Unique; if (-not $ips) { $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { -not (& $skip $_.IPAddress) } | Select-Object -ExpandProperty IPAddress -Unique }; if (-not $ips) { Write-Host 'Telefon w sieci Wi-Fi:    nie znaleziono adresu IP - sprawdz polaczenie z siecia' } else { foreach ($ip in $ips) { Write-Host ('Telefon w sieci Wi-Fi:    https://' + $ip + ':5001') } }"
+if defined LAN_IP (
+    echo Adres aplikacji - ten komputer i telefon w tej samej sieci Wi-Fi:
+    echo.
+    echo     %APP_URL%
+    echo.
+    echo Rezerwowo, tylko na tym komputerze: https://localhost:5001
+) else (
+    echo [UWAGA] Nie znaleziono adresu IP w sieci lokalnej - sprawdz polaczenie z Wi-Fi.
+    echo Na razie dziala tylko na tym komputerze: https://localhost:5001
+)
 echo.
-echo Telefon pokaze ostrzezenie o certyfikacie - zaakceptuj je raz.
+echo Przegladarka i telefon pokaza ostrzezenie o certyfikacie - zaakceptuj je raz.
 echo Adres IP komputera moze sie zmienic po restarcie routera - sprawdzaj go tutaj.
 echo Zamkniecie tego okna zatrzymuje aplikacje.
 echo.
 
-rem W tle: gdy aplikacja zacznie nasluchiwac na porcie 5001 (max 60 s), otworz przegladarke.
-start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 60; $i++) { try { $c = New-Object Net.Sockets.TcpClient('localhost', 5001); $c.Close(); Start-Process 'https://localhost:5001'; exit } catch { Start-Sleep -Seconds 1 } }"
+rem W tle: gdy aplikacja zacznie nasluchiwac na porcie 5001 (max 60 s), otworz przegladarke na APP_URL.
+start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 60; $i++) { try { $c = New-Object Net.Sockets.TcpClient('localhost', 5001); $c.Close(); Start-Process '%APP_URL%'; exit } catch { Start-Sleep -Seconds 1 } }"
 
 AngularApp1.Server.exe
 echo.

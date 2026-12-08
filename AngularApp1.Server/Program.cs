@@ -215,6 +215,24 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Stan aplikacji dla hostingu i pingera (np. cron-job.org): 200 "ok", gdy baza odpowiada,
+// inaczej 503. Bez logowania i bez szczegółów błędu w odpowiedzi. Wywołanie robi zapytanie
+// do bazy, więc przy okazji nie pozwala uśpić darmowego projektu Supabase.
+app.MapGet("/health", async (AppDbContext db, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        return await db.Database.CanConnectAsync(cancellationToken)
+            ? Results.Text("ok")
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+    {
+        loggerFactory.CreateLogger("Health").LogWarning(ex, "Health check: brak połączenia z bazą.");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
+
 app.MapControllers();
 app.MapFallbackToFile("/index.html");
 

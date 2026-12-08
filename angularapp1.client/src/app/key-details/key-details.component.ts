@@ -40,7 +40,8 @@ export class KeyDetailsComponent implements OnInit {
     this.loadCar();
   }
 
-  loadCar(): void {
+  // notice: komunikat do pokazania po wczytaniu (np. po konflikcie 409).
+  loadCar(notice = ''): void {
     this.loading = true;
     this.error = '';
     this.record = null;
@@ -52,6 +53,7 @@ export class KeyDetailsComponent implements OnInit {
       next: (car) => {
         this.record = car;
         this.applyModeForCar(car);
+        this.error = notice;
         this.loading = false;
         this.cdr.detectChanges();
       },
@@ -151,6 +153,17 @@ export class KeyDetailsComponent implements OnInit {
       },
       error: (err) => {
         this.confirming = false;
+        if (err?.status === 409) {
+          // Ktoś w międzyczasie zmienił ten klucz - pobieramy aktualny stan
+          // (np. tryb przejęcia zamiast zwykłego zabrania) i pokazujemy komunikat.
+          // Wpisaną notatkę zachowujemy, żeby nie trzeba było jej pisać od nowa.
+          const draft = this.takeNoteDraft;
+          this.loadCar(
+            err?.error?.message || 'Ktoś właśnie zmienił ten klucz. Odśwież i spróbuj ponownie.',
+          );
+          this.takeNoteDraft = draft;
+          return;
+        }
         this.error =
           err?.error?.message ||
           (this.mode === 'return'

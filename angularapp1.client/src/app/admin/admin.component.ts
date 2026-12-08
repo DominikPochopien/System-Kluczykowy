@@ -7,7 +7,7 @@ import { AuthService } from '../services/auth.service';
 import { Car, CarWritePayload, HistoryRecord } from '../models/car.model';
 import { CarService } from '../services/car.service';
 import { ThemeService } from '../theme';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { forkJoin } from 'rxjs';
 type FormMode = 'closed' | 'create' | 'edit';
 type KeyKind = 'O' | 'Z' | 'B';
 type KeyKindFilter = 'all' | 'O' | 'Z';
@@ -388,8 +388,9 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
   }
 
-  loadRegistry(silent = false): void {
-    if (silent && (this.noteCarId() != null || this.confirmRow() != null)) {
+  // force: odśwież mimo otwartej notatki / potwierdzenia (np. po konflikcie 409).
+  loadRegistry(silent = false, force = false): void {
+    if (silent && !force && (this.noteCarId() != null || this.confirmRow() != null)) {
       return;
     }
     if (!silent) {
@@ -651,34 +652,36 @@ export class AdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Gdy ktoś skanuje QR klucza, który wciąż widnieje jako "w użyciu" u innej
-  // osoby, backend zamyka poprzedni wpis automatycznie i wpisuje notatkę
-  // zaczynającą się od tego prefiksu (patrz zrzut "Automatyczny zwrot przy
-  // przejęciu przez ..."). Rozpoznajemy to po treści notatki, żeby odróżnić
-  // realny, zeskanowany zwrot od zwrotu wymuszonego przez przejęcie klucza.
-  private static readonly AUTO_TAKEOVER_NOTE_PREFIX = 'automatyczny zwrot przy przejęciu przez';
-
-  private isAutoTakeoverNote(note: string | null | undefined): boolean {
-    return !!note && note.trim().toLowerCase().startsWith(AdminComponent.AUTO_TAKEOVER_NOTE_PREFIX);
+  // Wiersz historii będący sesją zabrania/zwrotu (a nie zdarzeniem LOST/FOUND).
+  isSessionRecord(record: HistoryRecord): boolean {
+    return record.eventType === 'SESSION';
   }
 
-  // Wpis, w którym poprzedni posiadacz klucza nie zeskanował zwrotu - system
-  // zamknął go sam w chwili, gdy ktoś inny zeskanował ten sam klucz.
+  // Sesja wciąż otwarta - klucz nadal jest u tej osoby.
+  isOpenSession(record: HistoryRecord): boolean {
+    return this.isSessionRecord(record) && !record.returnedAt;
+  }
+
+  // Wpis, w którym poprzedni posiadacz klucza nie zeskanował zwrotu - backend
+  // zamknął sesję sam (wpis FORCE_RETURN), gdy ktoś inny przejął ten klucz.
   isUnscannedReturn(record: HistoryRecord): boolean {
-    return record.status !== 'W użyciu' && this.isAutoTakeoverNote(record.note);
+    return this.isSessionRecord(record) && record.closedByTakeover;
   }
 
   // Krótsza, jednoznaczna etykieta statusu w historii - zamiast mylącego
   // "Zwrócony" (bo nikt faktycznie nic nie zeskanował).
   historyStatusLabel(record: HistoryRecord): string {
-    if (record.status === 'W użyciu') return 'W użyciu';
+    if (record.eventType === 'LOST') return 'Zagubiony';
+    if (record.eventType === 'FOUND') return 'Odnaleziony';
+    if (this.isOpenSession(record)) return 'W użyciu';
     return this.isUnscannedReturn(record) ? 'Nie zeskanowano' : 'Zwrócony';
   }
 
   // Wpis, który przejął klucz odłożony/porzucony bez zeskanowania - czyli
   // poprzedni (starszy) wiersz dla tego samego klucza jest auto-zamknięty.
   // `index` to pozycja w aktualnie wyświetlanej, posortowanej od najnowszych
-  // liście historyRows().
+  // liście historyRows(). Przejęcie i zamknięcie poprzedniej sesji zapisują się
+  // w jednej operacji, więc między nimi nie ma zdarzeń LOST/FOUND.
   isTakeoverRecord(index: number): boolean {
     const older = this.historyRows()[index + 1];
     return !!older && this.isUnscannedReturn(older);
@@ -753,9 +756,8 @@ export class AdminComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.qrGenerating.set(false);
-        this.qrError.set(
-          err?.error?.message ?? err?.message ?? 'Nie udało się zapisać kodu QR.',
-        );
+        this.qrError.set(this.errorMessage(err, 'Nie udało się zapisać kodu QR.'));
+        this.refreshAfterConflict(err);
       },
     });
   }
@@ -1064,11 +1066,8 @@ export class AdminComponent implements OnInit, OnDestroy {
         model: selected?.model?.trim() || this.form.model.trim() || '-',
         registration: this.form.registration.trim(),
         keyNumber: selected?.keyNumber?.trim() || '',
-        qrCode: this.qrCodeForCar(
-          selected?.keyNumber ?? '',
-          this.form.registration.trim(),
-          selected?.qrCode,
-        ),
+        // Zmiana tablic nie zmienia kodu QR – wysyłamy obecny kod bez zmian.
+        qrCode: selected?.qrCode ?? '',
       };
 
       this.saving.set(true);
@@ -1081,9 +1080,8 @@ export class AdminComponent implements OnInit, OnDestroy {
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
-          this.formError.set(
-            err?.error?.message ?? err?.message ?? 'Nie udało się zapisać auta.',
-          );
+          this.formError.set(this.errorMessage(err, 'Nie udało się zapisać auta.'));
+          this.refreshAfterConflict(err);
         },
       });
       return;
@@ -1377,29 +1375,19 @@ export class AdminComponent implements OnInit, OnDestroy {
       }
 
       this.takingId.set(row.id);
+      // Notatka idzie razem z zabraniem - backend zapisuje ją w kluczu i w historii.
       const note = this.takeNoteFromConfirm();
-      this.cars
-        .takeCar(qrCode, false, note)
-        .pipe(switchMap((car) => (note ? this.cars.updateNote(row.id, note) : of(car))))
-        .subscribe({
-          next: () => this.finishStatusAction('Kluczyk został zabrany.'),
-          error: (err: HttpErrorResponse) =>
-            this.failStatusAction(
-              err?.error?.message ?? err?.message ?? 'Nie udało się zabrać auta.',
-            ),
-        });
+      this.cars.takeCar(qrCode, false, note).subscribe({
+        next: () => this.finishStatusAction('Kluczyk został zabrany.'),
+        error: (err: HttpErrorResponse) =>
+          this.failStatusAction(err, 'Nie udało się zabrać auta.'),
+      });
       return;
     }
 
     if (kind === 'return') {
-      const loginId = this.auth.currentUser()?.username?.trim();
-      if (!loginId) {
-        this.error.set('Brak zalogowanego użytkownika.');
-        return;
-      }
-
       this.returningId.set(row.id);
-      this.cars.returnCarById(row.id, loginId).subscribe({
+      this.cars.returnCarById(row.id).subscribe({
         next: () => {
           if (this.noteCarId() === row.id) {
             this.closeNotePanel();
@@ -1407,27 +1395,17 @@ export class AdminComponent implements OnInit, OnDestroy {
           this.finishStatusAction('Kluczyk został zwrócony.');
         },
         error: (err: HttpErrorResponse) =>
-          this.failStatusAction(
-            err?.error?.message ?? err?.message ?? 'Nie udało się zwrócić auta.',
-          ),
+          this.failStatusAction(err, 'Nie udało się zwrócić auta.'),
       });
       return;
     }
 
     if (kind === 'lost') {
-      const loginId = this.auth.currentUser()?.username?.trim();
-      if (!loginId) {
-        this.error.set('Brak zalogowanego użytkownika.');
-        return;
-      }
-
       this.lostActionId.set(row.id);
-      this.cars.markLost(row.id, loginId).subscribe({
+      this.cars.markLost(row.id).subscribe({
         next: () => this.finishStatusAction('Kluczyk został oznaczony jako zagubiony.'),
         error: (err: HttpErrorResponse) =>
-          this.failStatusAction(
-            err?.error?.message ?? err?.message ?? 'Nie udało się oznaczyć kluczyka jako zagubiony.',
-          ),
+          this.failStatusAction(err, 'Nie udało się oznaczyć kluczyka jako zagubiony.'),
       });
       return;
     }
@@ -1441,10 +1419,8 @@ export class AdminComponent implements OnInit, OnDestroy {
           this.finishStatusAction('Auto zostało usunięte.');
         },
         error: (err: HttpErrorResponse) => {
-          const message =
-            err?.error?.message ?? err?.message ?? 'Nie udało się usunąć auta.';
-          this.formError.set(message);
-          this.failStatusAction(message);
+          this.formError.set(this.errorMessage(err, 'Nie udało się usunąć auta.'));
+          this.failStatusAction(err, 'Nie udało się usunąć auta.');
         },
       });
       return;
@@ -1454,10 +1430,24 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.cars.markFound(row.id).subscribe({
       next: () => this.finishStatusAction('Kluczyk został oznaczony jako znaleziony.'),
       error: (err: HttpErrorResponse) =>
-        this.failStatusAction(
-          err?.error?.message ?? err?.message ?? 'Nie udało się oznaczyć kluczyka jako znaleziony.',
-        ),
+        this.failStatusAction(err, 'Nie udało się oznaczyć kluczyka jako znaleziony.'),
     });
+  }
+
+  // Komunikat błędu z API (pole message) albo podany tekst zastępczy.
+  private errorMessage(err: HttpErrorResponse, fallback: string): string {
+    return err?.error?.message ?? (err?.status ? fallback : err?.message) ?? fallback;
+  }
+
+  // 409 = ktoś w międzyczasie zmienił ten klucz (albo jest w użyciu) - dane na ekranie
+  // są nieaktualne, więc odświeżamy rejestr i otwartą historię.
+  private refreshAfterConflict(err: HttpErrorResponse): void {
+    if (err?.status !== 409) return;
+    this.loadRegistry(true, true);
+    const historyCarId = this.selectedHistoryCarId();
+    if (this.showHistoryPanel() && historyCarId != null) {
+      this.loadHistoryForCar(historyCarId);
+    }
   }
 
   private isConfirmBusy(): boolean {
@@ -1479,12 +1469,19 @@ export class AdminComponent implements OnInit, OnDestroy {
     this.loadRegistry(true);
   }
 
-  private failStatusAction(message: string): void {
+  private failStatusAction(err: HttpErrorResponse, fallback: string): void {
     this.lostActionId.set(null);
     this.takingId.set(null);
     this.returningId.set(null);
     this.deletingId.set(null);
-    this.error.set(message);
+    this.error.set(this.errorMessage(err, fallback));
+
+    if (err?.status === 409) {
+      // Okno potwierdzenia dotyczy już nieaktualnego stanu - zamykamy je,
+      // żeby odświeżenie rejestru nie było blokowane.
+      this.closeStatusConfirm();
+      this.refreshAfterConflict(err);
+    }
   }
 
   showToast(message: string): void {
@@ -1584,25 +1581,12 @@ export class AdminComponent implements OnInit, OnDestroy {
     return { keyNumber, qrCode };
   }
 
-  private qrCodeForCar(keyNumber: string, registration: string, existingQr?: string | null): string {
-    const slot =
-      this.parseQrSlot(existingQr ?? '') ??
-      this.parseKeySlot(keyNumber) ??
-      1;
-    return this.buildQrCode(slot, registration);
-  }
-
   // Format QR: slot (01–99 / 100+) + 2 ostatnie litery lub cyfry z rejestracji.
   private buildQrCode(slot: number, registration: string): string {
     const xxx = slot >= 100 ? String(slot) : String(slot).padStart(2, '0');
     const chars = (registration || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const yy = chars.length >= 2 ? chars.slice(-2) : chars.padStart(2, '0');
     return `${xxx}${yy}`;
-  }
-
-  private parseKeySlot(keyNumber: string): number | null {
-    const match = keyNumber?.trim().match(/^K-[OZ]-(\d+)$/i);
-    return match ? Number(match[1]) : null;
   }
 
   private parseQrSlot(qrCode: string): number | null {
@@ -1655,13 +1639,8 @@ export class AdminComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpErrorResponse) => {
         this.noteSaving.set(false);
-        this.noteError.set(
-          err?.error?.message ??
-            (err.status === 404
-              ? 'Zrestartuj serwer API i spróbuj ponownie.'
-              : err?.message) ??
-            'Nie udało się zapisać notatki.',
-        );
+        this.noteError.set(this.errorMessage(err, 'Nie udało się zapisać notatki.'));
+        this.refreshAfterConflict(err);
       },
     });
   }

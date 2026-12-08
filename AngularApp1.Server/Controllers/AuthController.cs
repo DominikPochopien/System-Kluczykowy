@@ -2,6 +2,7 @@ using AngularApp1.Server.Models;
 using AngularApp1.Server.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AngularApp1.Server.Controllers;
 
@@ -9,18 +10,20 @@ namespace AngularApp1.Server.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly UserStore _users;
+    private readonly UserService _users;
     private readonly JwtService _jwt;
 
-    public AuthController(UserStore users, JwtService jwt)
+    public AuthController(UserService users, JwtService jwt)
     {
         _users = users;
         _jwt = jwt;
     }
 
     // Logowanie - zwraca użytkownika i token JWT.
+    // Limit: 5 prób na minutę z jednego IP (polityka w Program.cs), potem 429.
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     public ActionResult<LoginResponse> Login([FromBody] LoginRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
@@ -28,7 +31,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Podaj login i hasło." });
         }
 
-        var user = _users.Validate(request.Username, request.Password);
+        var user = _users.ValidateCredentials(request.Username, request.Password);
         if (user is null)
         {
             return Unauthorized(new { message = "Nieprawidłowy login lub hasło." });

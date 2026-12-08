@@ -1,23 +1,34 @@
+using System.Text.RegularExpressions;
 using AngularApp1.Server.Data;
 using AngularApp1.Server.Models;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using Microsoft.Extensions.Logging;
 
 namespace AngularApp1.Server.Services;
 
 // Operacje na rejestrze kluczy (zabranie, zwrot, CRUD, historia).
+//
+// Zasada: każda operacja najpierw waliduje, potem zmienia stan klucza i dopisuje wpisy
+// do historii, a na końcu robi JEDEN SaveChanges() – jedna transakcja, więc stan
+// i historia nie mogą się rozjechać. Równoczesne zmiany tego samego klucza wykrywa
+// token współbieżności Car.Version (xmin) – kontroler zamienia je na 409.
 public class CarStore
 {
-    private readonly AppDbContext _db;
-    private readonly UserStore _users;
-    private readonly ILogger<CarStore> _logger;
+    private const int MaxNoteLength = 2000;
+    private const string NoteTooLongMessage = "Notatka jest za długa (max 2000 znaków).";
+    private const string LostClosedSessionNote = "Oznaczony jako zagubiony";
 
-    public CarStore(AppDbContext db, UserStore users, ILogger<CarStore> logger)
+    // Format nazwy kluczyka: K-O-01 (oryginał) / K-Z-01 (zapas), wielkość liter bez znaczenia.
+    private static readonly Regex KeyNumberFormat = new(@"^K-[OZ]-\d{2,}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Format kodu QR: 3–50 znaków, litery, cyfry i myślniki.
+    private static readonly Regex QrCodeFormat = new(@"^[A-Za-z0-9-]{3,50}$", RegexOptions.Compiled);
+
+    private readonly AppDbContext _db;
+    private readonly UserService _users;
+
+    public CarStore(AppDbContext db, UserService users)
     {
         _db = db;
         _users = users;
-        _logger = logger;
     }
 
     public IReadOnlyList<Car> GetAll()
@@ -32,7 +43,7 @@ public class CarStore
     {
         return _db.Cars
             .AsNoTracking()
-            .OrderBy(c => c.Status == "IN_USE" ? 0 : 1)
+            .OrderBy(c => c.Status == KeyStatus.InUse ? 0 : 1)
             .ThenByDescending(c => c.TakenAt)
             .ThenBy(c => c.Id)
             .ToList();
@@ -49,243 +60,217 @@ public class CarStore
     public Car? FindById(int id) =>
         _db.Cars.AsNoTracking().FirstOrDefault(c => c.Id == id);
 
-
-    
     // Zabranie klucza: FREE → IN_USE (albo przejęcie IN_USE przy force=true).
-    public (Car? car, string? error) Take(string qrCode, string loginId, bool force = false, string? note = null)
+    public StoreResult<Car> Take(string qrCode, string loginId, bool force = false, string? note = null)
     {
+        // Walidacja przed jakąkolwiek zmianą – zbyt długa notatka nie może zostawić
+        // zamkniętej sesji poprzedniego posiadacza.
+        var noteValue = NormalizeNote(note);
+        if (noteValue?.Length > MaxNoteLength)
+        {
+            return StoreResult<Car>.Invalid(NoteTooLongMessage);
+        }
+
         var car = FindTracked(qrCode);
         if (car is null)
         {
-            return (null, "Nie znaleziono kluczyka.");
+            return StoreResult<Car>.NotFound("Nie znaleziono kluczyka.");
         }
 
-        if (car.Status == "LOST")
+        if (car.Status == KeyStatus.Lost)
         {
-            return (null, "Kluczyk jest oznaczony jako zagubiony.");
+            return StoreResult<Car>.Invalid("Kluczyk jest oznaczony jako zagubiony.");
         }
 
-        if (car.Status == "IN_USE")
+        var now = DateTime.UtcNow;
+
+        if (car.Status == KeyStatus.InUse)
         {
             var holder = car.HeldBy?.Trim() ?? string.Empty;
             if (string.Equals(holder, loginId, StringComparison.OrdinalIgnoreCase))
             {
-                return (null, "To auto jest już u Ciebie.");
+                return StoreResult<Car>.Invalid("To auto jest już u Ciebie.");
             }
 
             if (!force)
             {
-                return (null, "Auto nie zostało oddane w aplikacji. Potwierdź przejęcie.");
+                return StoreResult<Car>.Invalid("Auto nie zostało oddane w aplikacji. Potwierdź przejęcie.");
             }
 
-            CloseOpenTakeSession(car, holder, loginId);
+            CloseOpenTakeSession(car, holder, loginId, now);
         }
 
-        var noteValue = (note ?? string.Empty).Trim();
-        if (noteValue.Length > 2000)
-        {
-            return (null, "Notatka jest za długa (max 2000 znaków).");
-        }
-
-        car.Status = "IN_USE";
+        car.Status = KeyStatus.InUse;
         car.HeldBy = loginId;
-        car.TakenAt = DateTime.UtcNow;
+        car.TakenAt = now;
         car.ReturnedBy = null;
         car.ReturnedAt = null;
-        car.Note = string.IsNullOrEmpty(noteValue) ? null : noteValue;
+        car.Note = noteValue;
+
+        AddLog(car, CarLogActions.Take, loginId, now, car.Note);
 
         _db.SaveChanges();
-
-        try
-        {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = loginId,
-                Action = "TAKE",
-                Timestamp = DateTime.UtcNow,
-                Note = car.Note,
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja TAKE carId={CarId}", car.Id);
-        }
-        return (car, null);
+        return StoreResult<Car>.Ok(car);
     }
 
-    // Zamyka poprzednią sesję TAKE w historii przy wymuszonym przejęciu klucza.
-    private void CloseOpenTakeSession(Car car, string previousHolder, string takenOverBy)
+    // Zamyka sesję poprzedniego posiadacza przy wymuszonym przejęciu klucza.
+    // Tylko dodaje wpis – zapis robi wywołujący, razem z resztą zmian.
+    private void CloseOpenTakeSession(Car car, string previousHolder, string takenOverBy, DateTime now)
     {
         if (string.IsNullOrWhiteSpace(previousHolder))
         {
             previousHolder = takenOverBy;
         }
 
-        try
-        {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = previousHolder,
-                Action = "RETURN",
-                Timestamp = DateTime.UtcNow,
-                Note = $"Automatyczny zwrot przy przejęciu przez {takenOverBy}",
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja FORCE-RETURN carId={CarId}", car.Id);
-        }
+        AddLog(car, CarLogActions.ForceReturn, previousHolder, now, takenOverBy);
     }
 
-    
-    // Zwrot klucza: IN_USE → FREE.
-    public (Car? car, string? error) Return(string qrCode, string loginId)
+    // Zwrot klucza po kodzie QR: IN_USE → FREE albo LOST → FREE.
+    // Oddać może każdy zalogowany (także cudzy klucz – np. za kolegę); historia zapisuje,
+    // kto faktycznie oddał. Zwrot zagubionego klucza dopisuje FOUND + RETURN.
+    public StoreResult<Car> Return(string qrCode, string loginId)
     {
         var car = FindTracked(qrCode);
         if (car is null)
         {
-            return (null, "Nie znaleziono kluczyka.");
+            return StoreResult<Car>.NotFound("Nie znaleziono kluczyka.");
         }
 
-        if (car.Status == "FREE")
+        if (car.Status == KeyStatus.Free)
         {
-            return (null, "To auto jest już oddane.");
+            return StoreResult<Car>.Invalid("To auto jest już oddane.");
         }
 
-        car.Status = "FREE";
+        var now = DateTime.UtcNow;
+        var wasLost = car.Status == KeyStatus.Lost;
+        var returnNote = NormalizeNote(car.Note);
+
+        car.Status = KeyStatus.Free;
         car.HeldBy = null;
         car.TakenAt = null;
         car.LostAt = null;
         car.LostBy = null;
         car.ReturnedBy = loginId;
-        car.ReturnedAt = DateTime.UtcNow;
-        var returnNote = string.IsNullOrWhiteSpace(car.Note) ? null : car.Note.Trim();
+        car.ReturnedAt = now;
         car.Note = null;
 
-        _db.SaveChanges();
+        if (wasLost)
+        {
+            AddLog(car, CarLogActions.Found, loginId, now, $"Odnaleziony przy zwrocie przez {loginId}");
+        }
 
-        try
-        {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = loginId,
-                Action = "RETURN",
-                Timestamp = DateTime.UtcNow,
-                Note = returnNote,
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja RETURN carId={CarId}", car.Id);
-        }
-        return (car, null);
+        AddLog(car, CarLogActions.Return, loginId, now, returnNote);
+
+        _db.SaveChanges();
+        return StoreResult<Car>.Ok(car);
     }
 
-    public (Car? car, string? error) ReturnById(int id, string loginId)
+    // Zwrot z panelu admina: tylko klucz w użyciu.
+    public StoreResult<Car> ReturnById(int id, string loginId)
     {
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (null, "Nie znaleziono auta.");
+            return StoreResult<Car>.NotFound("Nie znaleziono auta.");
         }
 
-        if (car.Status != "IN_USE")
+        if (car.Status != KeyStatus.InUse)
         {
-            return (null, "Auto nie jest aktualnie w użyciu.");
+            return StoreResult<Car>.Invalid("Auto nie jest aktualnie w użyciu.");
         }
 
-        car.Status = "FREE";
+        var now = DateTime.UtcNow;
+        var returnNote = NormalizeNote(car.Note);
+
+        car.Status = KeyStatus.Free;
         car.HeldBy = null;
         car.TakenAt = null;
         car.ReturnedBy = loginId;
-        car.ReturnedAt = DateTime.UtcNow;
-        var returnNote = string.IsNullOrWhiteSpace(car.Note) ? null : car.Note.Trim();
+        car.ReturnedAt = now;
         car.Note = null;
-        _db.SaveChanges();
 
-        try
-        {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = loginId,
-                Action = "RETURN",
-                Timestamp = DateTime.UtcNow,
-                Note = returnNote,
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja RETURN(byId) carId={CarId}", car.Id);
-        }
-        return (car, null);
+        AddLog(car, CarLogActions.Return, loginId, now, returnNote);
+
+        _db.SaveChanges();
+        return StoreResult<Car>.Ok(car);
     }
 
     // Dodanie nowego klucza (QrCode musi być unikalny).
-    public (Car? car, string? error) Create(CarWriteRequest request)
+    public StoreResult<Car> Create(CarWriteRequest request)
     {
         var payload = NormalizePayload(request);
         if (payload.error is not null)
         {
-            return (null, payload.error);
+            return StoreResult<Car>.Invalid(payload.error);
         }
 
-        if (PlateKindExists(payload.data!.Registration, payload.data.KeyNumber))
+        var data = payload.data!;
+
+        if (!KeyNumberFormat.IsMatch(data.KeyNumber))
         {
-            var kind = GetKeyKind(payload.data.KeyNumber);
-            return (null, kind == "Z"
+            return StoreResult<Car>.Invalid("Nieprawidłowa nazwa kluczyka. Wymagany format: K-O-01 (oryginał) lub K-Z-01 (zapas).");
+        }
+
+        if (!QrCodeFormat.IsMatch(data.QrCode))
+        {
+            return StoreResult<Car>.Invalid("Nieprawidłowy kod QR. Dozwolone 3–50 znaków: litery, cyfry i myślnik.");
+        }
+
+        if (PlateKindExists(data.Registration, data.KeyNumber))
+        {
+            var kind = GetKeyKind(data.KeyNumber);
+            return StoreResult<Car>.Invalid(kind == "Z"
                 ? "Ten pojazd ma już klucz zapasowy."
                 : "Ten pojazd ma już klucz oryginalny.");
         }
 
-        if (KeyNumberExists(payload.data.KeyNumber))
+        if (KeyNumberExists(data.KeyNumber))
         {
-            return (null, "Ta nazwa kluczyka jest już używana.");
+            return StoreResult<Car>.Invalid("Ta nazwa kluczyka jest już używana.");
         }
 
-        if (QrExists(payload.data.QrCode))
+        if (QrExists(data.QrCode))
         {
-            return (null, "Ten kod QR jest już przypisany do innego kluczyka.");
+            return StoreResult<Car>.Invalid("Ten kod QR jest już przypisany do innego kluczyka.");
         }
 
         var car = new Car
         {
-            Brand = payload.data.Brand,
-            Model = payload.data.Model,
-            Registration = payload.data.Registration,
-            KeyNumber = payload.data.KeyNumber,
-            QrCode = payload.data.QrCode,
-            Status = "FREE",
+            Brand = data.Brand,
+            Model = data.Model!,
+            Registration = data.Registration,
+            KeyNumber = data.KeyNumber,
+            QrCode = data.QrCode,
+            Status = KeyStatus.Free,
         };
 
         _db.Cars.Add(car);
         _db.SaveChanges();
-        return (car, null);
+        return StoreResult<Car>.Ok(car);
     }
 
-    public (Car? car, string? error) Update(int id, CarWriteRequest request)
+    public StoreResult<Car> Update(int id, CarWriteRequest request)
     {
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (null, "Nie znaleziono auta.");
+            return StoreResult<Car>.NotFound("Nie znaleziono auta.");
         }
 
         var newPlate = request.Registration?.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(newPlate))
         {
-            return (null, "Podaj nowe tablice rejestracyjne.");
+            return StoreResult<Car>.Invalid("Podaj nowe tablice rejestracyjne.");
         }
 
         var keyNumber = string.IsNullOrWhiteSpace(request.KeyNumber) ? car.KeyNumber : request.KeyNumber.Trim();
-        var qrCode = string.IsNullOrWhiteSpace(request.QrCode) ? car.QrCode : request.QrCode.Trim();
+        // Kod QR raz nadany nie zmienia się automatycznie – zmiana tablic NIE zmienia QR
+        // (naklejki zostają ważne). Nowy kod przyjmujemy tylko, gdy przyszedł jawnie,
+        // jest niepusty i różni się od obecnego; unikalność sprawdzamy niżej.
+        var requestedQr = request.QrCode?.Trim();
+        var qrChanged = !string.IsNullOrEmpty(requestedQr) &&
+            !string.Equals(requestedQr, car.QrCode, StringComparison.OrdinalIgnoreCase);
+        var qrCode = qrChanged ? requestedQr! : car.QrCode;
         var brand = string.IsNullOrWhiteSpace(request.Brand) ? car.Brand : request.Brand.Trim();
         var model = string.IsNullOrWhiteSpace(request.Model) ? car.Model : request.Model.Trim();
         if (string.IsNullOrWhiteSpace(model))
@@ -293,34 +278,39 @@ public class CarStore
             model = "-";
         }
 
+        // Zmiana tablic przenosi na nowe tablice cały pojazd – wszystkie klucze z obecnymi tablicami.
         var oldPlate = car.Registration.Trim().ToUpperInvariant();
         var group = _db.Cars
             .Where(c => c.Registration.ToUpper() == oldPlate)
             .ToList();
         var groupIds = group.Select(c => c.Id).ToHashSet();
 
-        if (PlateKindExists(newPlate, car.KeyNumber, groupIds))
+        // Rodzaj klucza (O/Z) sprawdzamy według NOWEJ nazwy kluczyka – to ona zostanie zapisana.
+        if (PlateKindExists(newPlate, keyNumber, groupIds) || SiblingHasKind(group, id, keyNumber))
         {
-            var kind = GetKeyKind(car.KeyNumber);
-            return (null, kind == "Z"
+            var kind = GetKeyKind(keyNumber);
+            return StoreResult<Car>.Invalid(kind == "Z"
                 ? "Ten pojazd ma już klucz zapasowy z takimi tablicami."
                 : "Ten pojazd ma już klucz oryginalny z takimi tablicami.");
         }
 
         if (KeyNumberExists(keyNumber, id))
         {
-            return (null, "Ta nazwa kluczyka jest już używana.");
+            return StoreResult<Car>.Invalid("Ta nazwa kluczyka jest już używana.");
         }
 
-        if (QrExists(qrCode, id))
+        if (qrChanged && QrExists(qrCode, id))
         {
-            return (null, "Ten kod QR jest już przypisany do innego kluczyka.");
+            return StoreResult<Car>.Invalid("Ten kod QR jest już przypisany do innego kluczyka.");
         }
 
         car.Brand = brand;
         car.Model = model;
         car.KeyNumber = keyNumber;
-        car.QrCode = qrCode;
+        if (qrChanged)
+        {
+            car.QrCode = qrCode;
+        }
 
         foreach (var member in group)
         {
@@ -328,30 +318,33 @@ public class CarStore
         }
 
         _db.SaveChanges();
-        return (car, null);
+        return StoreResult<Car>.Ok(car);
     }
 
-    public (Car? car, string? error) UpdateNote(int id, string? note)
+    public StoreResult<Car> UpdateNote(int id, string? note)
     {
+        var value = NormalizeNote(note);
+        if (value?.Length > MaxNoteLength)
+        {
+            return StoreResult<Car>.Invalid(NoteTooLongMessage);
+        }
+
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (null, "Nie znaleziono auta.");
+            return StoreResult<Car>.NotFound("Nie znaleziono auta.");
         }
 
-        var value = (note ?? string.Empty).Trim();
-        if (value.Length > 2000)
-        {
-            return (null, "Notatka jest za długa (max 2000 znaków).");
-        }
+        car.Note = value;
 
-        car.Note = string.IsNullOrEmpty(value) ? null : value;
-
-        try
+        // Notatka w historii należy do bieżącej sesji – zmieniamy ją tylko, gdy klucz
+        // jest w użyciu. Inaczej edycja nadpisałaby notatkę zamkniętej, cudzej sesji.
+        if (car.Status == KeyStatus.InUse)
         {
             var takeLog = _db.CarLogs
-                .Where(l => l.CarId == id && l.Action == "TAKE")
+                .Where(l => l.CarId == id && l.Action == CarLogActions.Take)
                 .OrderByDescending(l => l.Timestamp)
+                .ThenByDescending(l => l.Id)
                 .FirstOrDefault();
 
             if (takeLog is not null)
@@ -359,105 +352,109 @@ public class CarStore
                 takeLog.Note = car.Note;
             }
         }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam zapis notatki w historii (brak tabeli car_logs). carId={CarId}", id);
-        }
 
         _db.SaveChanges();
-        return (car, null);
+        return StoreResult<Car>.Ok(car);
     }
 
-    public (bool ok, string? error) Delete(int id)
+    public StoreResult<bool> Delete(int id)
     {
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (false, "Nie znaleziono auta.");
+            return StoreResult<bool>.NotFound("Nie znaleziono auta.");
         }
 
-        if (car.Status == "IN_USE")
+        if (car.Status == KeyStatus.InUse)
         {
-            return (false, "Nie można usunąć auta, które jest aktualnie w użyciu.");
+            return StoreResult<bool>.Conflict("Nie można usunąć auta, które jest aktualnie w użyciu.");
+        }
+
+        // Klucz obcy car_logs → cars (Restrict) nie pozwala skasować klucza z historią.
+        if (_db.CarLogs.Any(l => l.CarId == id))
+        {
+            return StoreResult<bool>.Conflict("Nie można usunąć auta, które ma historię wypożyczeń.");
         }
 
         _db.Cars.Remove(car);
         _db.SaveChanges();
-        return (true, null);
+        return StoreResult<bool>.Ok(true);
     }
 
-    public (Car? car, string? error) MarkLost(int id, string markedBy)
+    public StoreResult<Car> MarkLost(int id, string markedBy)
     {
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (null, "Nie znaleziono auta.");
+            return StoreResult<Car>.NotFound("Nie znaleziono auta.");
         }
 
-        if (car.Status == "LOST")
+        if (car.Status == KeyStatus.Lost)
         {
-            return (null, "Kluczyk jest już oznaczony jako zagubiony.");
+            return StoreResult<Car>.Invalid("Kluczyk jest już oznaczony jako zagubiony.");
         }
 
-        car.Status = "LOST";
+        var now = DateTime.UtcNow;
+
+        // Klucz w użyciu: najpierw zamykamy otwartą sesję, żeby w historii nie wisiała
+        // wiecznie jako "W użyciu".
+        if (car.Status == KeyStatus.InUse)
+        {
+            AddLog(car, CarLogActions.Return, markedBy, now, LostClosedSessionNote);
+        }
+
+        car.Status = KeyStatus.Lost;
         car.HeldBy = null;
         car.TakenAt = null;
-        car.LostAt = DateTime.UtcNow;
+        car.LostAt = now;
         car.LostBy = markedBy;
-        _db.SaveChanges();
+        car.Note = null;
 
-        try
-        {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = markedBy,
-                Action = "LOST",
-                Timestamp = DateTime.UtcNow,
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja LOST carId={CarId}", car.Id);
-        }
-        return (car, null);
+        AddLog(car, CarLogActions.Lost, markedBy, now, null);
+
+        _db.SaveChanges();
+        return StoreResult<Car>.Ok(car);
     }
 
-    public (Car? car, string? error) MarkFound(int id)
+    public StoreResult<Car> MarkFound(int id, string foundBy)
     {
         var car = _db.Cars.FirstOrDefault(c => c.Id == id);
         if (car is null)
         {
-            return (null, "Nie znaleziono auta.");
+            return StoreResult<Car>.NotFound("Nie znaleziono auta.");
         }
 
-        if (car.Status != "LOST")
+        if (car.Status != KeyStatus.Lost)
         {
-            return (null, "Kluczyk nie jest oznaczony jako zagubiony.");
+            return StoreResult<Car>.Invalid("Kluczyk nie jest oznaczony jako zagubiony.");
         }
 
-        car.Status = "FREE";
+        car.Status = KeyStatus.Free;
         car.LostAt = null;
         car.LostBy = null;
-        _db.SaveChanges();
 
-        try
+        AddLog(car, CarLogActions.Found, foundBy, DateTime.UtcNow, null);
+
+        _db.SaveChanges();
+        return StoreResult<Car>.Ok(car);
+    }
+
+    private void AddLog(Car car, string action, string username, DateTime timestamp, string? note)
+    {
+        _db.CarLogs.Add(new CarLog
         {
-            _db.CarLogs.Add(new CarLog
-            {
-                CarId = car.Id,
-                Username = "system",
-                Action = "FOUND",
-                Timestamp = DateTime.UtcNow,
-            });
-            _db.SaveChanges();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            _logger.LogWarning("Pomijam log historii (brak tabeli car_logs). Akcja FOUND carId={CarId}", car.Id);
-        }
-        return (car, null);
+            CarId = car.Id,
+            Username = username,
+            Action = action,
+            Timestamp = timestamp,
+            Note = note,
+        });
+    }
+
+    private static string? NormalizeNote(string? note)
+    {
+        var value = note?.Trim();
+        return string.IsNullOrEmpty(value) ? null : value;
     }
 
     private Car? FindTracked(string qrCode)
@@ -479,6 +476,14 @@ public class CarStore
             .Where(c => c.Registration.ToUpper() == normalized && !excludeIds.Contains(c.Id))
             .AsEnumerable()
             .Any(c => GetKeyKind(c.KeyNumber) == kind);
+    }
+
+    // Czy inny klucz tego samego pojazdu (te same obecne tablice) ma już rodzaj nowej nazwy kluczyka –
+    // np. zmiana K-O-05 na K-Z-05, gdy pojazd ma już zapas.
+    private static bool SiblingHasKind(IEnumerable<Car> group, int carId, string keyNumber)
+    {
+        var kind = GetKeyKind(keyNumber);
+        return group.Any(c => c.Id != carId && GetKeyKind(c.KeyNumber) == kind);
     }
 
     private bool KeyNumberExists(string keyNumber, int? excludeId = null)
@@ -505,10 +510,11 @@ public class CarStore
 
     private static (CarWriteRequest? data, string? error) NormalizePayload(CarWriteRequest request)
     {
+        var model = request.Model?.Trim();
         var data = new CarWriteRequest
         {
             Brand = request.Brand?.Trim() ?? string.Empty,
-            Model = request.Model?.Trim() ?? string.Empty,
+            Model = string.IsNullOrEmpty(model) ? "-" : model,
             Registration = request.Registration?.Trim().ToUpperInvariant() ?? string.Empty,
             KeyNumber = request.KeyNumber?.Trim() ?? string.Empty,
             QrCode = request.QrCode?.Trim() ?? string.Empty,
@@ -524,90 +530,113 @@ public class CarStore
 
         return (data, null);
     }
-    
-    // Historia sesji TAKE/RETURN z ostatnich 30 dni.
+
+    // Historia klucza z ostatnich 30 dni, od najnowszych:
+    // - sesje TAKE → RETURN / FORCE_RETURN (EventType = SESSION),
+    // - zdarzenia LOST i FOUND jako osobne rekordy.
     public IReadOnlyList<CarHistoryRecord> GetHistory(int carId)
     {
         var cutoff = DateTime.UtcNow.AddDays(-30);
-        List<CarLog> logs;
-        try
-        {
-            logs = _db.CarLogs
-                .AsNoTracking()
-                .Where(l => l.CarId == carId && l.Timestamp >= cutoff)
-                .OrderBy(l => l.Timestamp)
-                .ToList();
-        }
-        catch (PostgresException ex) when (ex.SqlState == "42P01")
-        {
-            // Brak tabeli car_logs - zwracamy pustą historię zamiast błędu.
-            return [];
-        }
+        var logs = _db.CarLogs
+            .AsNoTracking()
+            .Where(l => l.CarId == carId && l.Timestamp >= cutoff)
+            .OrderBy(l => l.Timestamp)
+            .ThenBy(l => l.Id)
+            .ToList();
 
-        var sessions = new List<CarHistoryRecord>();
+        var records = new List<CarHistoryRecord>();
         CarHistoryRecord? open = null;
 
         foreach (var log in logs)
         {
-            if (log.Action == "TAKE")
+            switch (log.Action)
             {
-                open = new CarHistoryRecord
-                {
-                    Id = log.Id,
-                    CarId = carId,
-                    User = log.Username,
-                    UserDisplayName = GetDisplayName(log.Username),
-                    TakenAt = log.Timestamp,
-                    ReturnedAt = null,
-                    ReturnedBy = null,
-                    ReturnedByDisplayName = null,
-                    DurationMinutes = null,
-                    Status = "W użyciu",
-                    Note = log.Note,
-                };
-                sessions.Add(open);
-            }
-            else if (log.Action == "RETURN")
-            {
-                if (open is not null && open.ReturnedAt is null)
-                {
-                    open.ReturnedAt = log.Timestamp;
-                    open.ReturnedBy = log.Username;
-                    open.ReturnedByDisplayName = GetDisplayName(log.Username);
-                    open.DurationMinutes = (int)Math.Round((log.Timestamp - open.TakenAt).TotalMinutes);
-                    open.Status = "Zwrócony";
-                    if (!string.IsNullOrWhiteSpace(log.Note))
-                    {
-                        open.Note = log.Note;
-                    }
-                    open = null;
-                }
-                else
-                {
-                    sessions.Add(new CarHistoryRecord
+                case CarLogActions.Take:
+                    open = new CarHistoryRecord
                     {
                         Id = log.Id,
                         CarId = carId,
+                        EventType = HistoryEventTypes.Session,
                         User = log.Username,
                         UserDisplayName = GetDisplayName(log.Username),
                         TakenAt = log.Timestamp,
-                        ReturnedAt = log.Timestamp,
-                        ReturnedBy = log.Username,
-                        ReturnedByDisplayName = GetDisplayName(log.Username),
-                        DurationMinutes = 0,
-                        Status = "Zwrócony",
+                        Status = "W użyciu",
+                        Note = log.Note,
+                    };
+                    records.Add(open);
+                    break;
+
+                case CarLogActions.Return:
+                case CarLogActions.ForceReturn:
+                {
+                    var byTakeover = log.Action == CarLogActions.ForceReturn;
+                    // W FORCE_RETURN notatka to login przejmującego, a nie notatka sesji.
+                    var returnNote = byTakeover ? null : log.Note;
+
+                    if (open is not null)
+                    {
+                        open.ReturnedAt = log.Timestamp;
+                        open.ReturnedBy = log.Username;
+                        open.ReturnedByDisplayName = GetDisplayName(log.Username);
+                        open.DurationMinutes = (int)Math.Round((log.Timestamp - open.TakenAt).TotalMinutes);
+                        open.ClosedByTakeover = byTakeover;
+                        open.Status = "Zwrócony";
+                        if (!string.IsNullOrWhiteSpace(returnNote))
+                        {
+                            open.Note = returnNote;
+                        }
+                        open = null;
+                    }
+                    else
+                    {
+                        // Zwrot bez zabrania w oknie 30 dni (np. TAKE starszy niż 30 dni
+                        // albo zwrot zagubionego klucza).
+                        records.Add(new CarHistoryRecord
+                        {
+                            Id = log.Id,
+                            CarId = carId,
+                            EventType = HistoryEventTypes.Session,
+                            User = log.Username,
+                            UserDisplayName = GetDisplayName(log.Username),
+                            TakenAt = log.Timestamp,
+                            ReturnedAt = log.Timestamp,
+                            ReturnedBy = log.Username,
+                            ReturnedByDisplayName = GetDisplayName(log.Username),
+                            DurationMinutes = 0,
+                            ClosedByTakeover = byTakeover,
+                            Status = "Zwrócony",
+                            Note = returnNote,
+                        });
+                    }
+                    break;
+                }
+
+                case CarLogActions.Lost:
+                case CarLogActions.Found:
+                {
+                    var isLost = log.Action == CarLogActions.Lost;
+                    records.Add(new CarHistoryRecord
+                    {
+                        Id = log.Id,
+                        CarId = carId,
+                        EventType = isLost ? HistoryEventTypes.Lost : HistoryEventTypes.Found,
+                        User = log.Username,
+                        UserDisplayName = GetDisplayName(log.Username),
+                        TakenAt = log.Timestamp,
+                        Status = isLost ? "Zagubiony" : "Odnaleziony",
                         Note = log.Note,
                     });
+                    break;
                 }
             }
         }
 
-        sessions.Reverse(); 
-        return sessions;
+        records.Reverse();
+        return records;
     }
 
     private string GetDisplayName(string username)
     {
-        return _users.FindByUsername(username)?.DisplayName ?? username;
+        return _users.GetDisplayName(username);
     }
 }

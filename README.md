@@ -80,15 +80,38 @@ a także dodawanie nowych kluczy, edycję tablic rejestracyjnych oraz generowani
 
 ---
 
-## Konta testowe
+## Konta użytkowników
 
-| Login | Hasło | Rola |
+Konta są w tabeli `users` w bazie, hasła zapisywane jako hash (PBKDF2, `PasswordHasher`). W repozytorium nie ma żadnych haseł. Pierwsze konta tworzy aplikacja przy starcie na podstawie konfiguracji:
+
+| Zmienna | Kiedy działa | Co robi |
 | :--- | :--- | :--- |
-| `admin` | `admin123` | Administrator |
-| `pracownik` | `pracownik123` | Pracownik |
-| `dominik` | `dominik123` | Pracownik |
-| `michal` | `michal123` | Pracownik |
-| `agnieszka` | `agnieszka123` | Pracownik |
+| `Seed:AdminPassword` | tabela `users` jest pusta (każde środowisko) | tworzy konto `admin` (rola Admin) z tym hasłem |
+| `Seed:TestUsersPassword` | tylko środowisko Development | tworzy brakujące konta testowe `pracownik`, `dominik`, `michal`, `agnieszka` (rola Pracownik), wszystkie z tym hasłem |
+
+- Brak zmiennej = konto nie powstaje (nie ma domyślnych haseł). Hasło musi mieć min. 8 znaków.
+- Seed nie zmienia istniejących kont – zmiana `Seed:AdminPassword` później nie zmienia hasła admina.
+- Wyłączone konto (`IsActive = false`) nie może się zalogować, a jego historia zostaje.
+
+Ustawienie lokalnie (w folderze `AngularApp1.Server`):
+
+```bash
+dotnet user-secrets set "Seed:AdminPassword" "<twoje hasło admina>"
+dotnet user-secrets set "Seed:TestUsersPassword" "<wspólne hasło kont testowych>"
+```
+
+W produkcji – zmienna środowiskowa `Seed__AdminPassword` (podwójny podkreślnik) tylko na czas pierwszego startu; po utworzeniu konta można ją usunąć.
+
+### Migracje bazy
+
+Schemat bazy tworzy jedna migracja `InitialCreate` (EF Core), uruchamiana automatycznie przy starcie aplikacji. Każdą zmianę schematu robimy wyłącznie przez nową migrację:
+
+```bash
+dotnet tool restore                              # raz – instaluje dotnet-ef z dotnet-tools.json
+cd AngularApp1.Server
+dotnet ef migrations add NazwaZmiany
+dotnet ef migrations script -o schemat.sql       # podgląd SQL bez łączenia z bazą
+```
 
 ---
 
@@ -114,7 +137,7 @@ Jeśli używasz innego edytora kodu (np. VS Code):
 2. Uruchom plik `2-URUCHOM-FRONT.bat`
 3. Otwórz przeglądarkę pod adresem `https://localhost:4200`
 
-*Uwaga: Przy pierwszym starcie API za pomocą Entity Framework samo utworzy brakujące tabele w bazie i doda przykładowe auta.*
+*Uwaga: Przy pierwszym starcie API za pomocą Entity Framework samo utworzy tabele w bazie, konta z konfiguracji `Seed:*` (patrz [Konta użytkowników](#konta-użytkowników)), a w środowisku Development – przykładowe auta.*
 
 **Opcja C: Testowanie na telefonie (urządzenia w tej samej sieci)**
 

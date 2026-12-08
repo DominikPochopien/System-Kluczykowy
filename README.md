@@ -1,5 +1,7 @@
 ﻿# System kluczykowy - REKORD
 
+[![CI](https://github.com/DominikPochopien/System-Kluczykowy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DominikPochopien/System-Kluczykowy/actions/workflows/ci.yml)
+
 Aplikacja do ewidencji kluczy samochodowych firmy **REKORD Systemy Informatyczne** (Bielsko-Biała).
 
 Umożliwia zabieranie i oddawanie kluczy (skan QR lub wpis ręczny), śledzenie statusu floty oraz kompleksowe zarządzanie rejestrami przez administratora. 

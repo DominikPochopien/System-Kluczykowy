@@ -4,10 +4,9 @@
 export const environment = {
   production: true,
 
-  // Adres strony zapisywany w kodach QR na etykietach. Zwykły aparat telefonu otworzy
-  // właśnie ten adres, więc UZUPEŁNIJ go przed wydrukiem etykiet – np. adres usługi
-  // w chmurze ('https://kluczyki.onrender.com') albo komputera w sieci firmy
-  // ('https://192.168.1.50:5001'). Bez ukośnika na końcu.
-  // Pusty tekst = adres, pod którym otwarto panel admina (window.location.origin).
-  publicBaseUrl: 'https://TWOJA-USLUGA.onrender.com',
+  // Adres strony zapisywany w kodach QR na etykietach – zwykły aparat telefonu otworzy właśnie ten adres.
+  // Pusty tekst (zalecane) = adres ustala się sam: App:PublicBaseUrl z appsettings.Production.json,
+  // a gdy go nie ma – adres strony z „localhost” zamienionym na IP komputera w sieci (np. https://192.168.1.50:5001).
+  // Wpisz adres tutaj tylko, jeśli ma być wbudowany na sztywno (np. 'https://kluczyki.onrender.com'). Bez ukośnika na końcu.
+  publicBaseUrl: '',
 };

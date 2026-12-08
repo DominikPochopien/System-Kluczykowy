@@ -165,7 +165,7 @@ Folder `publish\` (ok. 120 MB) jest w `.gitignore` i można go skopiować na inn
 | `ConnectionStrings:DefaultConnection` | tak | connection string do `kluczyki-prod` (Session pooler, port 5432, `SSL Mode=Require`) |
 | `Authentication:JwtKey` | tak | losowy tekst, min. 32 znaki, **inny niż w dev** – patrz polecenie niżej |
 | `Seed:AdminPassword` | opcjonalnie | hasło konta `admin` tworzonego przy pierwszym starcie na pustej bazie; po utworzeniu konta usuń ten klucz |
-| `App:PublicUrls` | nie | notatka: adresy, pod którymi wchodzą użytkownicy. Aplikacja tego nie czyta – adres w kodach QR ustawia `publicBaseUrl` (punkt 7) |
+| `App:PublicBaseUrl` | nie | stały adres w kodach QR, np. `https://192.168.1.50:5001`. Pusty = adres z IP komputera wykrytym automatycznie (punkt 7) |
 | `Kestrel:Endpoints:Http:Url` | – | `http://localhost:5000` – tylko ten komputer, przekierowuje na HTTPS |
 | `Kestrel:Endpoints:Https:Url` | – | `https://0.0.0.0:5001` – nasłuch w całej sieci lokalnej (telefony) |
 | `Kestrel:Endpoints:Https:Certificate:Path` / `Password` | tak | `cert.pfx` (ścieżka względem folderu `publish`) i hasło z kroku 4 |
@@ -186,7 +186,12 @@ Jeśli czegoś brakuje albo została wartość ze wzoru (tekst `PRZYKLADOW...`),
 
 **6. Start.** Dwuklik **`publish\URUCHOM-APLIKACJE.bat`**. Skrypt odczytuje adres IP komputera w sieci lokalnej, wypisuje **https://&lt;IP komputera&gt;:5001** i otwiera go w przeglądarce, gdy aplikacja wystartuje. **Ten sam adres wpisujesz na telefonie** w tej samej sieci Wi-Fi. Gdy nie da się odczytać IP (brak sieci), skrypt otwiera **https://localhost:5001** – działa wtedy tylko na tym komputerze. Przeglądarka na komputerze też pokaże ostrzeżenie o certyfikacie (jest wystawiony na `localhost`) – zaakceptuj je raz. **Zamknięcie okna zatrzymuje aplikację.** Adres IP może się zmienić po restarcie routera – sprawdzaj go w oknie skryptu (docelowo warto ustawić stały adres w routerze).
 
-**7. Kody QR – przed wydrukiem etykiet.** W `angularapp1.client/src/environments/environment.ts` ustaw `publicBaseUrl` na adres, pod którym wchodzą telefony (np. `https://192.168.1.50:5001`), i zbuduj aplikację ponownie (`ZBUDUJ-EXE.bat`). Zwykły aparat telefonu otwiera adres zapisany w kodzie – po zmianie adresu (np. przejście na hosting w etapie 8) etykiety trzeba wydrukować ponownie.
+**7. Kody QR.** Kod na etykiecie zawiera adres strony – zwykły aparat telefonu otwiera właśnie ten adres. Panel „Generuj kod QR” pokazuje, jaki adres trafi do kodów. Ustala się on sam, w tej kolejności:
+1. `publicBaseUrl` w `angularapp1.client/src/environments/environment.ts` – jeśli wpisany (wymaga ponownego zbudowania),
+2. `App:PublicBaseUrl` w `appsettings.Production.json` (DEV: `dotnet user-secrets set "App:PublicBaseUrl" "..."`) – bez budowania, wystarczy restart,
+3. adres panelu admina z `localhost` zamienionym na IP komputera w sieci (wykrywa je serwer) – w DEV `https://<IP>:4200`, w EXE `https://<IP>:5001`. Dzięki temu do testów na telefonie w tym samym Wi-Fi nic nie trzeba ustawiać.
+
+Przed **wydrukiem** etykiet ustaw w routerze stały adres IP komputera i wpisz go w `App:PublicBaseUrl` – inaczej po zmianie IP naklejki przestaną działać. Po zmianie adresu (np. przejście na hosting w etapie 8) etykiety trzeba wydrukować ponownie.
 
 #### Aktualizacja aplikacji
 

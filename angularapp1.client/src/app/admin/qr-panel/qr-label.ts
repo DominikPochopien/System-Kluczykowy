@@ -4,8 +4,9 @@ import { Car } from '../../models/car.model';
 import { KeyKind, keyKindLabel } from '../admin-utils';
 
 // Etykieta QR do druku: kod QR w ramce + kod i dane auta pod spodem (PNG jako data URL).
-export async function renderQrLabel(code: string, car: Car): Promise<string> {
-  const qrOnly = await QRCode.toDataURL(keyScanUrl(code), {
+// baseUrl – adres strony zapisywany w kodzie (AppInfoService.publicBaseUrl).
+export async function renderQrLabel(code: string, car: Car, baseUrl: string): Promise<string> {
+  const qrOnly = await QRCode.toDataURL(keyScanUrl(baseUrl, code), {
     width: 420,
     margin: 2,
     color: { dark: '#000000', light: '#ffffff' },

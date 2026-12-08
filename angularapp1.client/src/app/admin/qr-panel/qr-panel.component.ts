@@ -13,8 +13,11 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { isPublicBaseUrlPlaceholder, publicBaseUrl } from '../../config/public-url';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { pointsToLocalhost } from '../../config/public-url';
 import { Car, CarWritePayload } from '../../models/car.model';
+import { AppInfoService } from '../../services/app-info.service';
 import { CarService } from '../../services/car.service';
 import { KeyKind, PanelRequest, carKeyKind, errorMessage } from '../admin-utils';
 import {
@@ -44,6 +47,7 @@ type QrVehicle = {
 })
 export class QrPanelComponent implements OnChanges {
   private readonly cars = inject(CarService);
+  private readonly appInfo = inject(AppInfoService);
 
   readonly rows = input.required<Car[]>();
   readonly request = input.required<PanelRequest>();
@@ -57,9 +61,10 @@ export class QrPanelComponent implements OnChanges {
   @ViewChild('qrDropdownRef') qrDropdownRef?: ElementRef<HTMLElement>;
   @ViewChild('qrKeyDropdownRef') qrKeyDropdownRef?: ElementRef<HTMLElement>;
 
-  // Adres z environment.ts nie został uzupełniony – ostrzegamy przed drukiem etykiet.
-  readonly baseUrlNotConfigured = isPublicBaseUrlPlaceholder();
-  readonly baseUrl = publicBaseUrl();
+  // Adres zapisywany w kodach QR, np. https://192.168.1.50:5001 (pusty = jeszcze ustalany).
+  readonly baseUrl = toSignal(this.appInfo.publicBaseUrl(), { initialValue: '' });
+  // Kod prowadziłby na „localhost” – telefon go nie otworzy, ostrzegamy przed drukiem etykiet.
+  readonly baseUrlIsLocal = computed(() => pointsToLocalhost(this.baseUrl()));
 
   readonly qrCarId = signal<number | null>(null);
   readonly qrKeyName = signal('');
@@ -265,7 +270,8 @@ export class QrPanelComponent implements OnChanges {
     this.qrError.set('');
 
     const renderQr = async () => {
-      this.qrDataUrl.set(await renderQrLabel(newCode, car));
+      const baseUrl = await firstValueFrom(this.appInfo.publicBaseUrl());
+      this.qrDataUrl.set(await renderQrLabel(newCode, car, baseUrl));
     };
 
     // Bez zmiany kodu QR tylko renderujemy etykietę - bez zapisu do API.
@@ -345,6 +351,7 @@ export class QrPanelComponent implements OnChanges {
         throw new Error('Nie udało się utworzyć folderów ZIP.');
       }
 
+      const baseUrl = await firstValueFrom(this.appInfo.publicBaseUrl());
       const usedNames = {
         O: new Set<string>(),
         Z: new Set<string>(),
@@ -352,7 +359,7 @@ export class QrPanelComponent implements OnChanges {
 
       for (const car of cars) {
         const code = car.qrCode.trim();
-        const label = await renderQrLabel(code, car);
+        const label = await renderQrLabel(code, car, baseUrl);
         const kind = carKeyKind(car);
         const folder = kind === 'Z' ? spareFolder : originalFolder;
         const names = kind === 'Z' ? usedNames.Z : usedNames.O;

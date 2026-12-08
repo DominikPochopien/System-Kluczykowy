@@ -4,10 +4,12 @@
     <button type="button" class="btn btn--ghost btn--sm" (click)="close()">Zamknij</button>
   </div>
 
-  @if (baseUrlNotConfigured) {
+  <p class="muted qr-target">Kody QR prowadzą pod adres: <strong>{{ baseUrl() || 'ustalanie…' }}</strong></p>
+
+  @if (baseUrlIsLocal()) {
   <div class="alert">
-    Adres strony w kodach QR nie jest jeszcze ustawiony ({{ baseUrl }}). Nie drukuj etykiet,
-    dopóki adres nie zostanie uzupełniony – zwykły aparat telefonu nie otworzy takiego kodu.
+    Kody QR prowadzą pod „localhost” – telefon go nie otworzy. Połącz komputer z siecią Wi-Fi
+    i odśwież stronę albo ustaw stały adres w konfiguracji serwera (App:PublicBaseUrl).
   </div>
   }
 

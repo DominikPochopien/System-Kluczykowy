@@ -47,12 +47,13 @@ export class CarService {
     return this.http.post<Car>(`${this.apiUrl}/return`, { qrCode });
   }
 
-  returnCarById(id: number, loginId: string): Observable<Car> {
-    return this.http.post<Car>(`${this.apiUrl}/${id}/return`, { loginId });
+  // Kto oddaje / oznacza – backend bierze z tokena JWT.
+  returnCarById(id: number): Observable<Car> {
+    return this.http.post<Car>(`${this.apiUrl}/${id}/return`, {});
   }
 
-  markLost(id: number, markedBy: string): Observable<Car> {
-    return this.http.post<Car>(`${this.apiUrl}/${id}/lost`, { markedBy });
+  markLost(id: number): Observable<Car> {
+    return this.http.post<Car>(`${this.apiUrl}/${id}/lost`, {});
   }
 
   markFound(id: number): Observable<Car> {

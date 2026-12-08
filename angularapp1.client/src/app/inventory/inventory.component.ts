@@ -11,7 +11,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Html5Qrcode, Html5QrcodeCameraScanConfig } from 'html5-qrcode';
 import { Car } from '../models/car.model';
-import { AuthService } from '../services/auth.service';
 import { CarService } from '../services/car.service';
 
 type CameraStatus = 'loading' | 'active' | 'denied' | 'error';
@@ -89,7 +88,6 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(
     private readonly carsApi: CarService,
-    private readonly auth: AuthService,
     private readonly router: Router,
     private readonly cdr: ChangeDetectorRef,
   ) {}
@@ -184,19 +182,13 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
     const pending = this.pendingFix();
     if (!pending || this.actionBusyId() != null) return;
 
-    const loginId = this.auth.currentUser()?.username?.trim();
-    if (!loginId && (pending.action === 'return' || pending.action === 'lost')) {
-      this.showToast('Brak zalogowanego użytkownika.');
-      return;
-    }
-
     this.actionBusyId.set(pending.car.id);
     const request =
       pending.action === 'return'
-        ? this.carsApi.returnCarById(pending.car.id, loginId!)
+        ? this.carsApi.returnCarById(pending.car.id)
         : pending.action === 'found'
           ? this.carsApi.markFound(pending.car.id)
-          : this.carsApi.markLost(pending.car.id, loginId!);
+          : this.carsApi.markLost(pending.car.id);
 
     request.subscribe({
       next: (updated) => {

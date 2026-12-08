@@ -1,6 +1,18 @@
-@AngularApp1.Server_HostAddress = http://localhost:5296
+# Przykładowe zapytania do API (VS / Rider / VS Code REST Client).
+# Najpierw wyślij logowanie, skopiuj "token" z odpowiedzi do zmiennej @token.
+@host = http://localhost:5296
+@token = WKLEJ_TOKEN_Z_LOGOWANIA
 
-GET {{AngularApp1.Server_HostAddress}}/weatherforecast/
+### Logowanie (limit: 5 prób na minutę z jednego IP)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "WPISZ_HASLO"
+}
+
+### Rejestr kluczy (tylko Admin)
+GET {{host}}/api/cars/registry
+Authorization: Bearer {{token}}
 Accept: application/json
-
-###

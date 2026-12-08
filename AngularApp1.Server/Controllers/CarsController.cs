@@ -126,25 +126,19 @@ public class CarsController : ControllerBase
 
     [HttpPost("{id:int}/return")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> ReturnById(int id, [FromBody] CarReturnByIdRequest request)
+    public ActionResult<Car> ReturnById(int id)
     {
-        var loginId = string.IsNullOrWhiteSpace(request.LoginId)
-            ? GetLoginId()
-            : request.LoginId.Trim();
-
-        var (car, error) = _cars.ReturnById(id, loginId);
+        // Użytkownik zawsze z tokena – nie da się podpisać cudzym loginem.
+        var (car, error) = _cars.ReturnById(id, GetLoginId());
         return error is null ? Ok(car) : BadRequest(new { message = error });
     }
 
     [HttpPost("{id:int}/lost")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> MarkLost(int id, [FromBody] CarLostRequest request)
+    public ActionResult<Car> MarkLost(int id)
     {
-        var markedBy = string.IsNullOrWhiteSpace(request.MarkedBy)
-            ? GetLoginId()
-            : request.MarkedBy.Trim();
-
-        var (car, error) = _cars.MarkLost(id, markedBy);
+        // Użytkownik zawsze z tokena – nie da się podpisać cudzym loginem.
+        var (car, error) = _cars.MarkLost(id, GetLoginId());
         return error is null ? Ok(car) : BadRequest(new { message = error });
     }
 

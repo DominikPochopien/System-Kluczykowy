@@ -34,16 +34,6 @@ public class CarWriteRequest
     public string QrCode { get; set; } = string.Empty;
 }
 
-public class CarReturnByIdRequest
-{
-    public string LoginId { get; set; } = string.Empty;
-}
-
-public class CarLostRequest
-{
-    public string MarkedBy { get; set; } = string.Empty;
-}
-
 public class CarNoteRequest
 {
     public string? Note { get; set; }

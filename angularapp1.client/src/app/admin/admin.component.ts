@@ -1392,14 +1392,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
 
     if (kind === 'return') {
-      const loginId = this.auth.currentUser()?.username?.trim();
-      if (!loginId) {
-        this.error.set('Brak zalogowanego użytkownika.');
-        return;
-      }
-
       this.returningId.set(row.id);
-      this.cars.returnCarById(row.id, loginId).subscribe({
+      this.cars.returnCarById(row.id).subscribe({
         next: () => {
           if (this.noteCarId() === row.id) {
             this.closeNotePanel();
@@ -1415,14 +1409,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     }
 
     if (kind === 'lost') {
-      const loginId = this.auth.currentUser()?.username?.trim();
-      if (!loginId) {
-        this.error.set('Brak zalogowanego użytkownika.');
-        return;
-      }
-
       this.lostActionId.set(row.id);
-      this.cars.markLost(row.id, loginId).subscribe({
+      this.cars.markLost(row.id).subscribe({
         next: () => this.finishStatusAction('Kluczyk został oznaczony jako zagubiony.'),
         error: (err: HttpErrorResponse) =>
           this.failStatusAction(

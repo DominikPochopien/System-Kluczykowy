@@ -1,11 +1,12 @@
 using AngularApp1.Server;
 using AngularApp1.Server.Data;
+using AngularApp1.Server.Models;
 using AngularApp1.Server.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
@@ -115,11 +116,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString)
-        .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
+    options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<CarStore>();
-builder.Services.AddSingleton<UserStore>();
+builder.Services.AddScoped<UserService>();
+// PBKDF2 z solą – PasswordHasher jest częścią frameworka ASP.NET Core.
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
 // Limit prób logowania: 5 na minutę z jednego adresu IP.
 // Adres IP bierzemy po UseForwardedHeaders, więc za proxy to adres klienta, a nie proxy.
@@ -169,13 +171,18 @@ app.UseExceptionHandler();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
     try
     {
-        DbInitializer.Initialize(db);
+        DbInitializer.Initialize(
+            db,
+            app.Configuration,
+            app.Environment,
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(),
+            logger);
     }
     catch (Exception ex)
     {
-        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
         logger.LogError(ex,
             "Nie udało się połączyć z PostgreSQL. Sprawdź ConnectionStrings:DefaultConnection " +
             "(user-secrets lub zmienna środowiskowa ConnectionStrings__DefaultConnection) i czy baza istnieje.");

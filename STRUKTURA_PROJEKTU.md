@@ -20,7 +20,7 @@ Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
 | `Models/CarLog.cs`, `Models/CarHistoryRecord.cs` | Model wpisów historii (kto zabrał/zwrócił) |
 | `Models/User.cs` | Model użytkownika (login, rola) |
 | `Services/CarStore.cs` | Logika biznesowa operacji na autach (pośrednik między kontrolerem a bazą) |
-| `Services/UserStore.cs` | Logika użytkowników / kont testowych |
+| `Services/UserService.cs` | Konta z tabeli `users`: logowanie (PasswordHasher), nazwy wyświetlane |
 | `Services/JwtService.cs` | Generowanie i walidacja tokenów JWT |
 | `Services/DbInitializer.cs` | Wypełnianie bazy danymi startowymi (przykładowe auta, konta) |
 | `Data/AppDbContext.cs` | Kontekst EF Core — połączenie z PostgreSQL, `DbSet`-y |
@@ -79,4 +79,4 @@ Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
 1. `1-URUCHOM-API.bat` — startuje backend (`AngularApp1.Server`, port `5296`)
 2. `2-URUCHOM-FRONT.bat` — startuje frontend (`angularapp1.client`, `https://localhost:4200`)
 
-Konta testowe: `admin` / `admin123` (administrator), `pracownik` / `pracownik123` (pracownik).
+Konta: tworzone przy pierwszym starcie z konfiguracji `Seed:AdminPassword` / `Seed:TestUsersPassword` — patrz README, sekcja „Konta użytkowników”.

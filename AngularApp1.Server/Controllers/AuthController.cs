@@ -10,10 +10,10 @@ namespace AngularApp1.Server.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly UserStore _users;
+    private readonly UserService _users;
     private readonly JwtService _jwt;
 
-    public AuthController(UserStore users, JwtService jwt)
+    public AuthController(UserService users, JwtService jwt)
     {
         _users = users;
         _jwt = jwt;
@@ -31,7 +31,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Podaj login i hasło." });
         }
 
-        var user = _users.Validate(request.Username, request.Password);
+        var user = _users.ValidateCredentials(request.Username, request.Password);
         if (user is null)
         {
             return Unauthorized(new { message = "Nieprawidłowy login lub hasło." });

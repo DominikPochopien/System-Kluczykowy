@@ -1,17 +1,112 @@
 using AngularApp1.Server.Data;
 using AngularApp1.Server.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace AngularApp1.Server.Services;
 
-// Start aplikacji: migracje i seed przykładowych danych.
-// Nie modyfikuje istniejących rekordów – kody QR raz nadane nie są tu przeliczane.
+// Start aplikacji: migracje, konta z konfiguracji i (tylko w Development) przykładowe auta.
+// Nie modyfikuje istniejących rekordów – kody QR raz nadane nie są tu przeliczane,
+// a hasła istniejących kont nie są nadpisywane.
 public static class DbInitializer
 {
-    public static void Initialize(AppDbContext db)
+    private const int MinSeedPasswordLength = 8;
+
+    // Konta testowe – tworzone tylko w Development i tylko z hasłem z Seed:TestUsersPassword.
+    private static readonly (string Username, string DisplayName)[] TestUsers =
+    [
+        ("pracownik", "Pracownik"),
+        ("dominik", "Dominik"),
+        ("michal", "Michał"),
+        ("agnieszka", "Agnieszka"),
+    ];
+
+    public static void Initialize(
+        AppDbContext db,
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        IPasswordHasher<User> hasher,
+        ILogger logger)
     {
         db.Database.Migrate();
 
+        SeedAdmin(db, configuration, hasher, logger);
+
+        if (environment.IsDevelopment())
+        {
+            SeedTestUsers(db, configuration, hasher, logger);
+            SeedSampleCars(db);
+        }
+    }
+
+    // Konto admin tylko na pustej tabeli users i tylko z hasłem z konfiguracji.
+    // Brak Seed:AdminPassword = brak konta (żadnych domyślnych haseł).
+    private static void SeedAdmin(AppDbContext db, IConfiguration configuration, IPasswordHasher<User> hasher, ILogger logger)
+    {
+        if (db.Users.Any())
+        {
+            return;
+        }
+
+        var password = configuration["Seed:AdminPassword"];
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            logger.LogWarning(
+                "Tabela users jest pusta, a Seed:AdminPassword nie jest ustawione – nie utworzono konta admin. " +
+                "Ustaw je (user-secrets lub zmienna środowiskowa Seed__AdminPassword) i uruchom aplikację ponownie.");
+            return;
+        }
+
+        if (password.Length < MinSeedPasswordLength)
+        {
+            logger.LogWarning(
+                "Seed:AdminPassword ma mniej niż {MinLength} znaków – nie utworzono konta admin.",
+                MinSeedPasswordLength);
+            return;
+        }
+
+        db.Users.Add(CreateUser("admin", "Administrator", UserRole.Admin, password, hasher));
+        db.SaveChanges();
+        logger.LogInformation("Utworzono konto admin z hasłem z Seed:AdminPassword.");
+    }
+
+    // Dodaje brakujące konta testowe (istniejących nie zmienia). Brak Seed:TestUsersPassword = pomijamy.
+    private static void SeedTestUsers(AppDbContext db, IConfiguration configuration, IPasswordHasher<User> hasher, ILogger logger)
+    {
+        var password = configuration["Seed:TestUsersPassword"];
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return;
+        }
+
+        if (password.Length < MinSeedPasswordLength)
+        {
+            logger.LogWarning(
+                "Seed:TestUsersPassword ma mniej niż {MinLength} znaków – pominięto konta testowe.",
+                MinSeedPasswordLength);
+            return;
+        }
+
+        var existing = db.Users.Select(u => u.Username).ToHashSet();
+        var missing = TestUsers.Where(t => !existing.Contains(t.Username)).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (username, displayName) in missing)
+        {
+            db.Users.Add(CreateUser(username, displayName, UserRole.Pracownik, password, hasher));
+        }
+
+        db.SaveChanges();
+        logger.LogInformation(
+            "Utworzono konta testowe: {Usernames}.",
+            string.Join(", ", missing.Select(t => t.Username)));
+    }
+
+    private static void SeedSampleCars(AppDbContext db)
+    {
         if (db.Cars.Any())
         {
             return;
@@ -31,5 +126,19 @@ public static class DbInitializer
         );
 
         db.SaveChanges();
+    }
+
+    private static User CreateUser(string username, string displayName, UserRole role, string password, IPasswordHasher<User> hasher)
+    {
+        var user = new User
+        {
+            Username = User.NormalizeUsername(username),
+            DisplayName = displayName,
+            Role = role,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        user.PasswordHash = hasher.HashPassword(user, password);
+        return user;
     }
 }

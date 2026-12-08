@@ -23,9 +23,9 @@ public class CarStore
     private static readonly Regex QrCodeFormat = new(@"^[A-Za-z0-9-]{3,50}$", RegexOptions.Compiled);
 
     private readonly AppDbContext _db;
-    private readonly UserStore _users;
+    private readonly UserService _users;
 
-    public CarStore(AppDbContext db, UserStore users)
+    public CarStore(AppDbContext db, UserService users)
     {
         _db = db;
         _users = users;
@@ -370,6 +370,12 @@ public class CarStore
             return StoreResult<bool>.Conflict("Nie można usunąć auta, które jest aktualnie w użyciu.");
         }
 
+        // Klucz obcy car_logs → cars (Restrict) nie pozwala skasować klucza z historią.
+        if (_db.CarLogs.Any(l => l.CarId == id))
+        {
+            return StoreResult<bool>.Conflict("Nie można usunąć auta, które ma historię wypożyczeń.");
+        }
+
         _db.Cars.Remove(car);
         _db.SaveChanges();
         return StoreResult<bool>.Ok(true);
@@ -631,6 +637,6 @@ public class CarStore
 
     private string GetDisplayName(string username)
     {
-        return _users.FindByUsername(username)?.DisplayName ?? username;
+        return _users.GetDisplayName(username);
     }
 }

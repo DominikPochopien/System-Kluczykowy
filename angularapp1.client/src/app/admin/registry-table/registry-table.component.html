@@ -1,0 +1,188 @@
+<div class="table-wrap registry__table" [class.table-wrap--menu]="filtersOpen()" (scroll)="closeFilterMenus()">
+  <table>
+    <thead>
+      <tr>
+        <th>Tablice</th>
+        <th>Auto</th>
+        <th class="key-kind-head-cell">
+          <app-registry-filter #keyKindFilterCmp
+                               variant="keyKind"
+                               [options]="keyKindOptions"
+                               [value]="keyKindFilter()"
+                               [buttonLabel]="keyKindFilter() === 'all' ? 'Klucz / QR' : keyKindFilterLabel()"
+                               [filtered]="keyKindFilter() !== 'all'"
+                               (selected)="setKeyKindFilter($any($event))"
+                               (toggled)="brandFilterCmp.close(); closeRowMenu()" />
+        </th>
+        <th>Status</th>
+        <th>Notatka</th>
+        <th>Posiada</th>
+        <th>Zabrane o</th>
+        <th>Zwrócone o</th>
+        <th>Zwrócił</th>
+        <th class="actions-head-cell">
+          <app-registry-filter #brandFilterCmp
+                               variant="brand"
+                               [options]="brandOptions()"
+                               [value]="brandFilter() ?? ''"
+                               [buttonLabel]="brandFilter() || 'Wszystkie marki'"
+                               [filtered]="!!brandFilter()"
+                               (selected)="setBrandFilter($event || null)"
+                               (toggled)="keyKindFilterCmp.close(); closeRowMenu()" />
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of tableRows(); track row.id) {
+      <tr [class.row--in-use]="row.status === 'IN_USE'" [class.row--lost]="row.status === 'LOST'">
+        <td><strong class="plate">{{ row.registration || '-' }}</strong></td>
+        <td class="car-name-cell"><strong>{{ row.brand }} {{ row.model }}</strong></td>
+        <td class="key-meta-cell">
+          <div class="key-meta">
+            <strong class="key-meta__type">{{ keyKindLabel(row) }}</strong>
+            <span class="key-meta__qr">{{ row.qrCode || '-' }}</span>
+          </div>
+        </td>
+        <td class="status-cell">
+          <span class="badge"
+                [class.badge--free]="row.status === 'FREE'"
+                [class.badge--busy]="row.status === 'IN_USE'"
+                [class.badge--lost]="row.status === 'LOST'">
+            {{ statusLabel(row.status) }}
+          </span>
+        </td>
+        <td class="note-cell">
+          @if (row.status === 'IN_USE') {
+          <div class="note-wrap">
+            <button type="button"
+                    class="note-preview note-preview--clickable"
+                    [class.note-preview--empty]="!row.note"
+                    (click)="note.emit(row)">
+              {{ row.note || 'Dodaj notatkę…' }}
+            </button>
+            @if (row.note) {
+            <div class="note-popover" role="tooltip">{{ row.note }}</div>
+            }
+          </div>
+          } @else {
+          <span class="muted">-</span>
+          }
+        </td>
+        <td>
+          @if (row.status === 'IN_USE' && row.heldBy) {
+          {{ row.heldBy }}
+          } @else {
+          <span class="muted">-</span>
+          }
+        </td>
+        <td>
+          @if (row.status === 'IN_USE' && row.takenAt) {
+          {{ row.takenAt | date: 'dd.MM.yyyy HH:mm' }}
+          } @else {
+          <span class="muted">-</span>
+          }
+        </td>
+        <td>
+          @if (row.status === 'FREE' && row.returnedAt) {
+          {{ row.returnedAt | date: 'dd.MM.yyyy HH:mm' }}
+          } @else {
+          <span class="muted">-</span>
+          }
+        </td>
+        <td>
+          @if (row.status === 'FREE' && row.returnedBy) {
+          {{ row.returnedBy }}
+          } @else {
+          <span class="muted">-</span>
+          }
+        </td>
+        <td class="actions-cell">
+          <div class="row-actions">
+            @if (row.status === 'FREE') {
+            <button type="button"
+                    class="btn btn--take btn--sm"
+                    [disabled]="takingId() === row.id"
+                    (click)="take.emit(row)">
+              @if (takingId() === row.id) { … } @else { Zabierz }
+            </button>
+            } @else if (row.status === 'IN_USE') {
+            <button type="button"
+                    class="btn btn--return btn--sm"
+                    [disabled]="returningId() === row.id"
+                    (click)="returnKey.emit(row)">
+              @if (returningId() === row.id) { … } @else { Zwróć }
+            </button>
+            } @else {
+            <button type="button"
+                    class="btn btn--found btn--sm"
+                    [disabled]="lostActionId() === row.id"
+                    (click)="found.emit(row)">
+              @if (lostActionId() === row.id) { … } @else { Znaleziony }
+            </button>
+            }
+            <div class="row-menu">
+              <button type="button"
+                      class="btn btn--secondary btn--sm row-menu__trigger"
+                      [class.row-menu__trigger--open]="rowMenuOpenId() === row.id"
+                      (click)="toggleRowMenu(row, $event)"
+                      aria-label="Więcej opcji"
+                      title="Więcej opcji">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="12" cy="5" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+              </button>
+
+              @if (rowMenuOpenId() === row.id) {
+              <div class="settings-menu row-menu__dropdown dropdown-menu--fixed"
+                   [class.dropdown-menu--up]="rowMenuPos()?.direction === 'up'"
+                   [style.top.px]="rowMenuPos()?.top"
+                   [style.right.px]="rowMenuPos()?.right"
+                   (click)="$event.stopPropagation()">
+                <button type="button" class="settings-menu__item" (click)="history.emit(row); closeRowMenu()">
+                  Historia
+                </button>
+                <button type="button" class="settings-menu__item" (click)="edit.emit(row); closeRowMenu()">
+                  Edytuj rejestrację
+                </button>
+                <button type="button" class="settings-menu__item" (click)="qr.emit(row); closeRowMenu()">
+                  Generuj kod QR
+                </button>
+                @if (row.status === 'FREE' || row.status === 'IN_USE') {
+                <button type="button"
+                        class="settings-menu__item settings-menu__item--warn"
+                        [disabled]="lostActionId() === row.id"
+                        (click)="lost.emit(row); closeRowMenu()">
+                  Auto jest zagubione
+                </button>
+                }
+                <div class="delete-action-wrap">
+                  <button type="button"
+                          class="settings-menu__item settings-menu__item--danger"
+                          [disabled]="row.status === 'IN_USE'"
+                          (click)="remove.emit(row); closeRowMenu()">
+                    Usuń auto
+                  </button>
+
+                  @if (row.status === 'IN_USE') {
+                  <div class="delete-popover" role="tooltip">Auto jest w użyciu!</div>
+                  }
+                </div>
+
+              </div>
+              }
+
+            </div>
+          </div>
+        </td>
+      </tr>
+      }
+      @if (tableRows().length === 0) {
+      <tr>
+        <td colspan="10" class="muted">{{ emptyTableMessage() }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,268 @@
+@use '../styles/buttons';
+@use '../styles/common';
+@use '../styles/menu';
+@use '../styles/select';
+
+:host {
+  display: contents;
+}
+
+@include buttons.base;
+@include buttons.primary;
+@include buttons.soft;
+@include buttons.ghost;
+@include buttons.danger;
+@include common.alert;
+@include common.card;
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem 1.25rem;
+  margin-bottom: 0;
+  align-items: start;
+
+  &__full {
+    grid-column: 1 / -1;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #5a6f82;
+  }
+
+  input:not([type='radio']):not([type='checkbox']),
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    height: 3rem;
+    border: 1px solid rgba(11, 42, 74, 0.18);
+    border-radius: 12px;
+    padding: 0 0.95rem;
+    font-family: inherit;
+    font-weight: 600;
+    color: #0b2a4a;
+    background: #fff;
+    transition: border-color 0.2s ease;
+
+    option {
+      padding: 12px 16px;
+      margin: 4px 0;
+      color: #0b2a4a;
+      background-color: #ffffff;
+      font-weight: 500;
+      font-size: 14px;
+    }
+  }
+
+  input:not([type='radio']):not([type='checkbox']):hover,
+  select:hover {
+    border-color: #2f9a68;
+  }
+
+  input:not([type='radio']):not([type='checkbox']):focus,
+  select:focus {
+    border-color: #2f9a68;
+    outline: none;
+  }
+}
+
+.create-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: end;
+  width: 100%;
+}
+
+.create-row__plates {
+  min-width: 0;
+}
+
+.create-row__kinds {
+  min-width: 0;
+}
+
+@include common.form-actions;
+
+.key-kind {
+  display: block;
+  width: 100%;
+}
+
+.key-kind__options {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  gap: 0.65rem;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.key-kind__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 3rem;
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid rgba(26, 51, 82, 0.14);
+  border-radius: 12px;
+  background: #f3f6f9;
+  color: #1a3352;
+  font: inherit;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.05rem;
+
+  &:hover:not(.key-kind__btn--active) {
+    border-color: rgba(47, 154, 104, 0.45);
+    background: #eef7f2;
+  }
+
+  &--active {
+    background: #2f9a68;
+    border-color: #2f9a68;
+    color: #fff;
+
+    .key-kind__hint {
+      color: rgba(255, 255, 255, 0.88);
+    }
+  }
+
+  &--both.key-kind__btn--active {
+    background: #f56e38;
+    border-color: #f56e38;
+  }
+}
+
+.key-kind__title {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.key-kind__hint {
+  display: block;
+  margin: 0;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #6b7c8d;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .create-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 0.85rem;
+  }
+
+  .key-kind__options {
+    flex-direction: row;
+  }
+}
+
+@include menu.base;
+@include select.search;
+@include menu.select;
+
+:host-context(body.dark-theme) {
+  .form-grid label {
+    color: var(--text-muted);
+  }
+
+  .form-grid input:not([type='radio']):not([type='checkbox']),
+  .form-grid select {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border-color: var(--frame);
+  }
+
+  .form-grid input:not([type='radio']):not([type='checkbox']):hover,
+  .form-grid select:hover {
+    border-color: rgba(126, 208, 168, 0.4);
+  }
+
+  .form-grid input:not([type='radio']):not([type='checkbox']):focus,
+  .form-grid select:focus {
+    border-color: var(--accent);
+  }
+
+  .form-grid input:not([type='radio']):not([type='checkbox']) option,
+  .form-grid select option {
+    background: var(--bg-card);
+    color: var(--text-main);
+  }
+
+  .key-kind {
+    color: var(--text-muted);
+  }
+
+  .key-kind__options {
+    background: transparent;
+    border: 0;
+  }
+
+  .key-kind__btn {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border: 1px solid var(--frame);
+    box-shadow: none;
+
+    &:hover:not(.key-kind__btn--active) {
+      background: #161b24;
+      border-color: rgba(126, 208, 168, 0.35);
+    }
+
+    &--active {
+      background: #2f9a68;
+      border-color: #2f9a68;
+      color: #fff;
+    }
+
+    &--both.key-kind__btn--active {
+      background: #f56e38;
+      border-color: #f56e38;
+    }
+  }
+
+  .key-kind__hint {
+    color: var(--text-muted);
+  }
+
+  .key-kind__btn--active .key-kind__hint {
+    color: rgba(255, 255, 255, 0.88);
+  }
+}
+
+@include menu.dark;

@@ -8,14 +8,13 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Html5Qrcode, Html5QrcodeCameraScanConfig } from 'html5-qrcode';
 import { Car } from '../models/car.model';
 import { CarService } from '../services/car.service';
+import { QrCameraOptions, QrCameraService } from '../services/qr-camera.service';
 
 type CameraStatus = 'loading' | 'active' | 'denied' | 'error';
-type CameraSource = string | { facingMode: ConciseFacingMode };
-type ConciseFacingMode = 'environment' | 'user';
 type InventoryPhase = 'scan' | 'report';
 type ScanFlag = 'ok' | 'attention' | 'unknown';
 type FixAction = 'return' | 'found' | 'lost';
@@ -47,9 +46,12 @@ type PendingFix = {
   copy: string;
 };
 
+const CAMERA_OPTIONS: QrCameraOptions = { minBox: 140, maxBox: 240, fallbackHeight: 280 };
+
 @Component({
   selector: 'app-inventory',
-  standalone: false,
+  imports: [FormsModule],
+  providers: [QrCameraService],
   templateUrl: './inventory.component.html',
   styleUrl: './inventory.component.scss',
 })
@@ -81,8 +83,8 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly outRows = computed(() => this.reportRows().filter((r) => r.category === 'out'));
   readonly unknownScans = computed(() => this.scans().filter((s) => s.flag === 'unknown'));
 
-  private html5QrCode: Html5Qrcode | null = null;
   private scanLockUntil = 0;
+  private destroyed = false;
   private toastTimer?: ReturnType<typeof setTimeout>;
   private carsByQr = new Map<string, Car>();
 
@@ -90,6 +92,7 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly carsApi: CarService,
     private readonly router: Router,
     private readonly cdr: ChangeDetectorRef,
+    private readonly camera: QrCameraService,
   ) {}
 
   ngOnInit(): void {
@@ -112,23 +115,25 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 120));
-    if (this.phase === 'scan') {
+    if (this.phase === 'scan' && !this.destroyed) {
       await this.startScanner();
     }
   }
 
   ngOnDestroy(): void {
+    // Zatrzymuje kamerę także wtedy, gdy jeszcze się uruchamia.
+    this.destroyed = true;
     if (this.toastTimer) clearTimeout(this.toastTimer);
-    void this.stopScanner();
+    void this.camera.stop();
   }
 
   goBack(): void {
-    void this.stopScanner();
+    void this.camera.stop();
     this.router.navigate(['/admin']);
   }
 
   async finishAndShowReport(): Promise<void> {
-    await this.stopScanner();
+    await this.camera.stop();
     this.phase = 'report';
     this.showOkSection.set(false);
     this.cdr.detectChanges();
@@ -138,6 +143,7 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
     this.phase = 'scan';
     this.cdr.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 80));
+    if (this.destroyed) return;
     await this.startScanner();
   }
 
@@ -237,7 +243,7 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   submitManualCode(): void {
-    const code = this.normalizeCode(this.manualCode);
+    const code = this.camera.normalizeCode(this.manualCode);
     if (!code) return;
     this.registerScan(code);
     this.manualCode = '';
@@ -257,59 +263,31 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async startScanner(): Promise<void> {
-    if (this.phase !== 'scan') return;
+    if (this.phase !== 'scan' || this.destroyed) return;
 
     this.cameraStatus = 'loading';
     this.cameraError = '';
     this.cdr.detectChanges();
-    await this.stopScanner();
 
-    try {
-      if (!window.isSecureContext) {
-        throw new Error('Kamera wymaga bezpiecznego połączenia (HTTPS).');
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Ta przeglądarka nie obsługuje kamery. Użyj Chrome lub Edge.');
-      }
+    const result = await this.camera.start(
+      this.scannerElementId,
+      (decodedText) => this.onScanSuccess(decodedText),
+      CAMERA_OPTIONS,
+    );
+    if (result.status === 'cancelled' || this.destroyed) return;
 
-      await this.warmUpCameraPermission();
-      this.html5QrCode = new Html5Qrcode(this.scannerElementId, { verbose: false });
-
-      const sources = await this.buildCameraSources();
-      let lastError: unknown;
-
-      for (const source of sources) {
-        for (const config of this.buildScanConfigs()) {
-          try {
-            await this.html5QrCode.start(
-              source,
-              config,
-              (decodedText) => this.onScanSuccess(decodedText),
-              () => undefined,
-            );
-            this.applyVideoCompatibilityFixes();
-            this.cameraStatus = 'active';
-            this.cdr.detectChanges();
-            return;
-          } catch (error) {
-            lastError = error;
-            await this.safeStopCurrent();
-          }
-        }
-      }
-
-      throw lastError ?? new Error('Nie udało się uruchomić kamery.');
-    } catch (error) {
-      await this.stopScanner();
+    if (result.status === 'active') {
+      this.cameraStatus = 'active';
+    } else {
       this.cameraStatus = 'denied';
-      this.cameraError = this.getCameraErrorMessage(error);
-      this.cdr.detectChanges();
+      this.cameraError = result.message;
     }
+    this.cdr.detectChanges();
   }
 
   private onScanSuccess(decodedText: string): void {
     if (Date.now() < this.scanLockUntil) return;
-    const code = this.normalizeCode(decodedText);
+    const code = this.camera.normalizeCode(decodedText);
     if (!code) return;
     this.scanLockUntil = Date.now() + 1200;
     this.registerScan(code);
@@ -453,157 +431,5 @@ export class InventoryComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cdr.detectChanges();
     }, 2200);
     this.cdr.detectChanges();
-  }
-
-  private normalizeCode(text: string): string {
-    const trimmed = text.trim();
-    if (!trimmed) return '';
-
-    const fromPath = trimmed.match(/\/key\/([^/?#]+)/i);
-    if (fromPath?.[1]) return decodeURIComponent(fromPath[1]).trim();
-
-    try {
-      const asUrl = new URL(trimmed);
-      const keyMatch = asUrl.pathname.match(/\/key\/([^/]+)/i);
-      if (keyMatch?.[1]) return decodeURIComponent(keyMatch[1]).trim();
-    } catch {
-      // zwykły kod
-    }
-
-    return trimmed;
-  }
-
-  private async warmUpCameraPermission(): Promise<void> {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' } },
-      });
-      for (const track of stream.getTracks()) track.stop();
-    } catch {
-      // właściwy start i tak spróbuje
-    }
-  }
-
-  private async buildCameraSources(): Promise<CameraSource[]> {
-    const sources: CameraSource[] = [
-      { facingMode: 'environment' },
-      { facingMode: 'user' },
-    ];
-
-    try {
-      const cameras = await Html5Qrcode.getCameras();
-      if (cameras.length) {
-        const preferred =
-          cameras.find((c) => /back|rear|environment|tyl/i.test(c.label))?.id ??
-          cameras[cameras.length - 1]?.id ??
-          cameras[0].id;
-        sources.push(preferred);
-        for (const camera of cameras) {
-          if (camera.id !== preferred) sources.push(camera.id);
-        }
-      }
-    } catch {
-      // facingMode only
-    }
-
-    return sources;
-  }
-
-  private buildScanConfigs(): Html5QrcodeCameraScanConfig[] {
-    const viewport = document.getElementById(this.scannerElementId);
-    const viewWidth = Math.max(viewport?.clientWidth || 320, 240);
-    const viewHeight = Math.max(viewport?.clientHeight || 280, 240);
-    const scanSize = Math.max(
-      140,
-      Math.min(240, Math.floor(Math.min(viewWidth, viewHeight) * 0.65)),
-    );
-
-    return [
-      { fps: 10, qrbox: { width: scanSize, height: scanSize }, aspectRatio: 1, disableFlip: false },
-      { fps: 8, qrbox: scanSize, disableFlip: false },
-      { fps: 8, disableFlip: false },
-    ];
-  }
-
-  private applyVideoCompatibilityFixes(): void {
-    const root = document.getElementById(this.scannerElementId);
-    const video = root?.querySelector('video');
-    if (!video) return;
-    video.setAttribute('playsinline', 'true');
-    video.setAttribute('webkit-playsinline', 'true');
-    video.muted = true;
-    video.autoplay = true;
-    void video.play().catch(() => undefined);
-  }
-
-  private async safeStopCurrent(): Promise<void> {
-    if (!this.html5QrCode) return;
-    try {
-      if (this.html5QrCode.isScanning) await this.html5QrCode.stop();
-    } catch {
-      // ignore
-    }
-    try {
-      this.html5QrCode.clear();
-    } catch {
-      // ignore
-    }
-    const element = document.getElementById(this.scannerElementId);
-    if (element) element.innerHTML = '';
-    this.html5QrCode = new Html5Qrcode(this.scannerElementId, { verbose: false });
-  }
-
-  private async stopScanner(): Promise<void> {
-    if (!this.html5QrCode) {
-      const element = document.getElementById(this.scannerElementId);
-      if (element) element.innerHTML = '';
-      return;
-    }
-
-    try {
-      if (this.html5QrCode.isScanning) await this.html5QrCode.stop();
-    } catch {
-      // ignore
-    }
-    try {
-      this.html5QrCode.clear();
-    } catch {
-      // ignore
-    }
-    this.html5QrCode = null;
-    const element = document.getElementById(this.scannerElementId);
-    if (element) element.innerHTML = '';
-  }
-
-  private getCameraErrorMessage(error: unknown): string {
-    const message =
-      error instanceof Error
-        ? error.message
-        : typeof error === 'string'
-          ? error
-          : String(error ?? '');
-    const lower = message.toLowerCase();
-
-    if (lower.includes('notallowed') || lower.includes('permission') || lower.includes('denied')) {
-      return 'Brak dostępu do kamery. Zezwól na kamerę w przeglądarce i kliknij „Włącz kamerę”.';
-    }
-    if (lower.includes('notfound') || lower.includes('requested device not found')) {
-      return 'Nie wykryto kamery w tym urządzeniu.';
-    }
-    if (
-      lower.includes('notreadable') ||
-      lower.includes('could not start video source') ||
-      lower.includes('device in use') ||
-      lower.includes('track start failed') ||
-      lower.includes('aborterror')
-    ) {
-      return 'Kamera jest zajęta przez inną aplikację lub kartę. Zamknij ją i kliknij „Włącz kamerę”.';
-    }
-    if (lower.includes('overconstrained')) {
-      return 'Wybrana kamera nie jest dostępna. Kliknij „Włącz kamerę” ponownie.';
-    }
-    if (message.trim()) return message;
-    return 'Nie udało się uruchomić kamery.';
   }
 }

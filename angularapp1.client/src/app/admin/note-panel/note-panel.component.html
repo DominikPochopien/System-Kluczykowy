@@ -1,0 +1,37 @@
+<section class="form-card">
+  <div class="form-card__head">
+    <h2>Notatka</h2>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="close()">Zamknij</button>
+  </div>
+
+  @if (carLabel()) {
+  <p class="muted note-panel__car">{{ carLabel() }}</p>
+  }
+
+  @if (noteError()) {
+  <div class="alert">{{ noteError() }}</div>
+  }
+
+  @if (state(); as current) {
+  @if (current.kind === 'edit') {
+  <textarea class="note-panel__text"
+            name="noteDraft"
+            rows="10"
+            maxlength="2000"
+            [(ngModel)]="noteDraft"
+            [ngModelOptions]="{standalone: true}"
+            placeholder="Wpisz notatkę"
+            [disabled]="noteSaving()"></textarea>
+  <p class="muted note-count">{{ noteDraft.length }}/2000</p>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn--primary" (click)="saveNote()" [disabled]="noteSaving()">
+      @if (noteSaving()) { Zapisywanie… } @else { Zapisz }
+    </button>
+    <button type="button" class="btn btn--ghost" (click)="close()" [disabled]="noteSaving()">Anuluj</button>
+  </div>
+  } @else {
+  <div class="note-panel__text note-panel__text--readonly">{{ current.text }}</div>
+  }
+  }
+</section>

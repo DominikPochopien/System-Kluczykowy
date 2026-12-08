@@ -198,6 +198,71 @@ public class CarStore
     // Dodanie nowego klucza (QrCode musi być unikalny).
     public StoreResult<Car> Create(CarWriteRequest request)
     {
+        var result = BuildNewCar(request);
+        if (result.Error is not null)
+        {
+            return result;
+        }
+
+        _db.Cars.Add(result.Value!);
+        _db.SaveChanges();
+        return result;
+    }
+
+    // Dodanie pary kluczy jednego pojazdu (oryginał + zapas) w JEDNEJ transakcji:
+    // zapisują się oba albo żaden. Każdy klucz przechodzi tę samą walidację co w Create.
+    public StoreResult<IReadOnlyList<Car>> CreatePair(CarPairRequest request)
+    {
+        var originalRequest = new CarWriteRequest
+        {
+            Brand = request.Brand,
+            Model = request.Model,
+            Registration = request.Registration,
+            KeyNumber = request.Original?.KeyNumber ?? string.Empty,
+            QrCode = request.Original?.QrCode ?? string.Empty,
+        };
+        var spareRequest = new CarWriteRequest
+        {
+            Brand = request.Brand,
+            Model = request.Model,
+            Registration = request.Registration,
+            KeyNumber = request.Spare?.KeyNumber ?? string.Empty,
+            QrCode = request.Spare?.QrCode ?? string.Empty,
+        };
+
+        if (GetKeyKind(originalRequest.KeyNumber) != "O" || GetKeyKind(spareRequest.KeyNumber) != "Z")
+        {
+            return StoreResult<IReadOnlyList<Car>>.Invalid(
+                "Para kluczy to klucz oryginalny (K-O-..) i zapasowy (K-Z-..).");
+        }
+
+        if (string.Equals(originalRequest.QrCode.Trim(), spareRequest.QrCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return StoreResult<IReadOnlyList<Car>>.Invalid("Klucz oryginalny i zapasowy muszą mieć różne kody QR.");
+        }
+
+        // Walidacja obu kluczy przed jakimkolwiek zapisem.
+        var original = BuildNewCar(originalRequest);
+        if (original.Error is not null)
+        {
+            return StoreResult<IReadOnlyList<Car>>.Invalid(original.Message!);
+        }
+
+        var spare = BuildNewCar(spareRequest);
+        if (spare.Error is not null)
+        {
+            return StoreResult<IReadOnlyList<Car>>.Invalid(spare.Message!);
+        }
+
+        _db.Cars.Add(original.Value!);
+        _db.Cars.Add(spare.Value!);
+        _db.SaveChanges();
+        return StoreResult<IReadOnlyList<Car>>.Ok([original.Value!, spare.Value!]);
+    }
+
+    // Walidacja i zbudowanie nowego klucza – bez zapisu do bazy.
+    private StoreResult<Car> BuildNewCar(CarWriteRequest request)
+    {
         var payload = NormalizePayload(request);
         if (payload.error is not null)
         {
@@ -244,8 +309,6 @@ public class CarStore
             Status = KeyStatus.Free,
         };
 
-        _db.Cars.Add(car);
-        _db.SaveChanges();
         return StoreResult<Car>.Ok(car);
     }
 

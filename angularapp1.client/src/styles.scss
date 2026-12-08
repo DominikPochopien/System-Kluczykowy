@@ -1,3 +1,10 @@
+// Font Manrope (wagi 500–800) z paczki @fontsource – pliki fontów są częścią buildu,
+// więc strona nie pobiera nic z Google Fonts (działa offline, bez przekazywania IP do Google).
+@use '@fontsource/manrope/500.css' as manrope-500;
+@use '@fontsource/manrope/600.css' as manrope-600;
+@use '@fontsource/manrope/700.css' as manrope-700;
+@use '@fontsource/manrope/800.css' as manrope-800;
+
 *,
 *::before,
 *::after {

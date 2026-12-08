@@ -22,6 +22,16 @@ export interface CarWritePayload {
   keyNumber: string;
   qrCode: string;
 }
+
+// Para kluczy jednego auta (oryginał + zapas) – POST /api/cars/pair, zapis w jednej transakcji.
+export interface CarPairPayload {
+  brand: string;
+  model: string;
+  registration: string;
+  original: { keyNumber: string; qrCode: string };
+  spare: { keyNumber: string; qrCode: string };
+}
+
 // SESSION – zabranie i zwrot klucza; LOST / FOUND – oznaczenie jako zagubiony / odnaleziony.
 export type HistoryEventType = 'SESSION' | 'LOST' | 'FOUND';
 

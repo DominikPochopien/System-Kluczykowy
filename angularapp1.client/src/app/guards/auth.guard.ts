@@ -1,9 +1,13 @@
 import { inject } from '@angular/core';
-import { ActivatedRoute, CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-function redirectToLogin(returnUrl: string) {
+function redirectToLogin(auth: AuthService, returnUrl: string) {
   const router = inject(Router);
+  // Token po terminie ważności – czyścimy go i pokazujemy „Sesja wygasła” na ekranie logowania.
+  if (auth.hasExpiredSession()) {
+    auth.expireSession();
+  }
   return router.createUrlTree(['/login'], { queryParams: { returnUrl } });
 }
 
@@ -16,7 +20,7 @@ export const authGuard: CanActivateFn = (_route, state) => {
     return true;
   }
 
-  return redirectToLogin(state.url);
+  return redirectToLogin(auth, state.url);
 };
 
 
@@ -30,7 +34,7 @@ export const adminGuard: CanActivateFn = (_route, state) => {
   }
 
   if (!auth.isAuthenticated()) {
-    return redirectToLogin(state.url);
+    return redirectToLogin(auth, state.url);
   }
 
   return router.createUrlTree(['/panel']);
@@ -47,7 +51,7 @@ export const employeeGuard: CanActivateFn = (_route, state) => {
   }
 
   if (!auth.isAuthenticated()) {
-    return redirectToLogin(state.url);
+    return redirectToLogin(auth, state.url);
   }
 
   return router.createUrlTree(['/admin']);
@@ -55,16 +59,17 @@ export const employeeGuard: CanActivateFn = (_route, state) => {
 
 
 // Przekierowuje zalogowanego użytkownika poza /login.
-export const guestGuard: CanActivateFn = () => {
+// returnUrl czytamy z trasy, do której prowadzi nawigacja (parametr route), a nie
+// z ActivatedRoute – ten w guardzie wskazuje jeszcze poprzednią stronę.
+export const guestGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const route = inject(ActivatedRoute);
 
   if (!auth.isAuthenticated()) {
     return true;
   }
 
-  const returnUrl = route.snapshot.queryParamMap.get('returnUrl') ?? '';
+  const returnUrl = route.queryParamMap.get('returnUrl') ?? '';
   if (returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
     return router.parseUrl(returnUrl);
   }

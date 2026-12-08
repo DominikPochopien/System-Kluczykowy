@@ -1,0 +1,114 @@
+<section class="form-card">
+  <div class="form-card__head">
+    <h2>{{ formTitle() }}</h2>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="close()">Zamknij</button>
+  </div>
+
+  @if (formError()) {
+  <div class="alert">{{ formError() }}</div>
+  }
+
+  <form class="form-grid" (ngSubmit)="saveForm()">
+    @if (mode() === 'create') {
+    <label>
+      Marka
+      <input type="text" name="brand" [(ngModel)]="form.brand" required />
+    </label>
+    <label>
+      Model
+      <input type="text" name="model" [(ngModel)]="form.model" required />
+    </label>
+    <div class="create-row form-grid__full">
+      <label class="create-row__plates">
+        Tablice rejestracyjne
+        <input type="text" name="registration" [(ngModel)]="form.registration" required placeholder="np. BB 1234A" />
+      </label>
+      <div class="key-kind create-row__kinds" role="group" aria-label="Rodzaj klucza">
+        <div class="key-kind__options">
+          <button type="button"
+                  class="key-kind__btn"
+                  [class.key-kind__btn--active]="keyKind() === 'O'"
+                  (click)="onKeyKindChange('O')">
+            <span class="key-kind__title">Oryginalny</span>
+            <span class="key-kind__hint">Jeden klucz główny</span>
+          </button>
+          <button type="button"
+                  class="key-kind__btn"
+                  [class.key-kind__btn--active]="keyKind() === 'Z'"
+                  (click)="onKeyKindChange('Z')">
+            <span class="key-kind__title">Zapasowy</span>
+            <span class="key-kind__hint">Drugi klucz do auta</span>
+          </button>
+          <button type="button"
+                  class="key-kind__btn key-kind__btn--both"
+                  [class.key-kind__btn--active]="keyKind() === 'B'"
+                  (click)="onKeyKindChange('B')">
+            <span class="key-kind__title">Oba klucze</span>
+            <span class="key-kind__hint">Oryginalny + zapasowy</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    } @else {
+    <div class="custom-select-wrap form-grid__full" #editDropdownRef>
+      <span class="custom-label">Wybierz auto</span>
+      <div class="custom-select-dropdown">
+        <div class="car-search">
+          <input type="text"
+                 class="car-search__input"
+                 [value]="editQuery()"
+                 (input)="onEditQueryInput(($any($event.target)).value)"
+                 (focus)="onEditQueryFocus()"
+                 (keydown.enter)="onEditQueryEnter()"
+                 placeholder="Wpisz tablice, markę, model lub QR..."
+                 autocomplete="off" />
+          <button type="button"
+                  class="car-search__toggle"
+                  [class.car-search__toggle--open]="editDropdownOpen()"
+                  (click)="$event.stopPropagation(); editDropdownOpen.set(!editDropdownOpen())"
+                  aria-label="Pokaż listę aut">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </div>
+
+        @if (editDropdownOpen()) {
+        <div class="settings-menu settings-menu--select" (click)="$event.stopPropagation()">
+          <button type="button" class="settings-menu__item" (click)="onEditCarSelect(null); editDropdownOpen.set(false)">Wyczyść wybór</button>
+          @for (row of filteredEditCars(); track row.id) {
+          <button type="button" class="settings-menu__item" (click)="onEditCarSelect(row.id); editDropdownOpen.set(false)">
+            {{ row.brand }} {{ row.model }} - {{ row.registration || 'brak tablic' }} (Klucz: {{ keyKindLabel(row) }})
+          </button>
+          } @empty {
+          <div class="settings-menu__item settings-menu__item--empty">Brak pasujących aut</div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+    <label class="form-grid__full">
+      Nowe tablice rejestracyjne
+      <input type="text" name="registration" [(ngModel)]="form.registration" required placeholder="np. BB 1234A" [disabled]="editingId() == null" />
+    </label>
+    }
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn--primary" [disabled]="saving() || (mode() === 'edit' && editingId() == null)">
+        @if (saving()) { Zapisywanie… } @else { Zapisz }
+      </button>
+      @if (mode() === 'create') {
+      <button type="button" class="btn btn--soft" (click)="saveAndAddAnother()" [disabled]="saving()">
+        Zapisz i dodaj kolejne
+      </button>
+      }
+      <button type="button" class="btn btn--ghost" (click)="close()" [disabled]="saving()">Anuluj</button>
+      @if (mode() === 'edit') {
+      <button type="button"
+              class="btn btn--danger"
+              (click)="deleteFromForm()"
+              [disabled]="saving() || editingId() == null || deleting()">
+        Usuń auto
+      </button>
+      }
+    </div>
+  </form>
+</section>

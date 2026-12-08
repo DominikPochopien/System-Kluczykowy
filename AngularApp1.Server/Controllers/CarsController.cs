@@ -50,6 +50,13 @@ public class CarsController : ControllerBase
         ToActionResult(_cars.Create(request),
             car => Created($"/api/cars/{car.Id}", CarDto.FromEntity(car)));
 
+    // Para kluczy (oryginał + zapas) – oba zapisane w jednej transakcji albo żaden.
+    [HttpPost("pair")]
+    [Authorize(Roles = "Admin")]
+    public ActionResult<IEnumerable<CarDto>> CreatePair([FromBody] CarPairRequest request) =>
+        ToActionResult(_cars.CreatePair(request),
+            cars => StatusCode(StatusCodes.Status201Created, cars.Select(CarDto.FromEntity).ToList()));
+
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
     public ActionResult<CarDto> Update(int id, [FromBody] CarWriteRequest request) =>

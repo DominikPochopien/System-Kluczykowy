@@ -1,0 +1,181 @@
+// Tabele panelu admina (rejestr kluczy i historia): siatka, wiersze, plakietki statusu.
+@mixin styles {
+  .table-wrap {
+    overflow-x: auto;
+    max-height: none !important;
+    height: auto !important;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 10px 28px rgba(26, 51, 82, 0.08);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    text-align: left;
+    padding: 1rem 1rem;
+    border-bottom: 1px solid #e8edf2;
+    vertical-align: middle;
+  }
+
+  th {
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7c8d;
+    background: #f3f6f9;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  td {
+    color: #5a6f82;
+    font-weight: 600;
+  }
+
+  td strong {
+    color: #1a3352;
+    font-weight: 800;
+  }
+
+  .row--in-use {
+    background: #fcefee;
+  }
+
+  .row--lost {
+    background: #feeee7;
+  }
+
+  tbody tr {
+    transition: background-color 0.18s ease;
+  }
+
+  tbody tr:hover {
+    background: #f7f9fb;
+  }
+
+  tbody tr:not(.row--in-use):not(.row--lost):hover {
+    background: #d4ece1;
+  }
+
+  tbody tr.row--in-use:hover {
+    background: #f5cecc;
+  }
+
+  tbody tr.row--lost:hover {
+    background: #fccebb;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 5.5rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .badge--free {
+    background: rgba(61, 167, 118, 0.14);
+    color: var(--accent-soft);
+  }
+
+  .badge--busy {
+    background: var(--accent-danger);
+    color: #fff;
+  }
+
+  .badge--lost {
+    background: rgba(245, 110, 56, 0.14);
+    color: var(--accent-warn-soft);
+  }
+
+  // Wpis w historii, który zamknął się sam, bo nikt nie zeskanował zwrotu
+  // klucza (ktoś inny go po prostu przejął). Celowo pomarańczowy/ostrzegawczy,
+  // żeby nie mylił się z prawdziwym, zeskanowanym zwrotem ("Zwrócony" - zielony).
+  .badge--warn {
+    background: rgba(245, 110, 56, 0.16);
+    color: var(--accent-warn-soft);
+  }
+
+  :host-context(body.dark-theme) {
+    td strong {
+      color: var(--text-main);
+    }
+
+    td {
+      color: var(--text-muted);
+    }
+
+    .table-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--frame);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+    }
+
+    th {
+      background: #0c1016;
+      color: var(--text-muted);
+      border-bottom-color: var(--frame);
+    }
+
+    td {
+      border-bottom-color: var(--frame);
+    }
+
+    tbody tr:hover {
+      background: rgba(126, 208, 168, 0.04);
+    }
+
+    .row--in-use {
+      background: rgba(222, 92, 84, 0.14);
+    }
+
+    tbody tr.row--in-use:hover {
+      background: rgba(222, 92, 84, 0.22);
+    }
+
+    .row--lost {
+      background: rgba(245, 110, 56, 0.14);
+    }
+
+    tbody tr.row--lost:hover {
+      background: rgba(245, 110, 56, 0.22);
+    }
+
+    .badge--free {
+      background: rgba(61, 167, 118, 0.18);
+      color: var(--accent-soft);
+    }
+
+    .badge--busy {
+      background: var(--accent-danger);
+      color: #fff;
+    }
+
+    .badge--lost {
+      background: rgba(245, 110, 56, 0.2);
+      color: var(--accent-warn-soft);
+    }
+
+    .badge--warn {
+      background: rgba(245, 110, 56, 0.22);
+      color: var(--accent-warn-soft);
+    }
+  }
+}

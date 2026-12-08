@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Car } from '../models/car.model';
 import { AuthService } from '../services/auth.service';
@@ -6,7 +7,7 @@ import { CarService } from '../services/car.service';
 
 @Component({
   selector: 'app-key-details',
-  standalone: false,
+  imports: [FormsModule],
   templateUrl: './key-details.component.html',
   styleUrl: './key-details.component.scss',
 })
@@ -31,7 +32,7 @@ export class KeyDetailsComponent implements OnInit {
   get pageTitle(): string {
     if (this.needsForceTake) return 'Potwierdzenie zabrania';
     if (this.mode === 'return') return 'Potwierdzenie oddania klucza';
-    if (this.mode === 'take') return 'Potwierdzenie zebrania klucza';
+    if (this.mode === 'take') return 'Potwierdzenie zabrania klucza';
     return 'Potwierdzenie akcji po skanowaniu';
   }
 
@@ -61,9 +62,8 @@ export class KeyDetailsComponent implements OnInit {
         this.record = null;
         this.loading = false;
         const status = err?.status;
-        if (status === 0 || status === 502 || status === 504) {
-          this.error =
-            'Brak połączenia z serwerem API. Uruchom AngularApp1.Server (dotnet run) i odśwież stronę.';
+        if (status === 0 || status === 502 || status === 503 || status === 504) {
+          this.error = 'Brak połączenia z serwerem. Spróbuj za chwilę.';
         } else if (status === 401) {
           this.error = 'Sesja wygasła. Wyloguj się i zaloguj ponownie.';
         } else if (status === 403) {
@@ -168,7 +168,7 @@ export class KeyDetailsComponent implements OnInit {
           err?.error?.message ||
           (this.mode === 'return'
             ? 'Nie udało się oddać auta.'
-            : 'Nie udało się pobrać auta.');
+            : 'Nie udało się zabrać klucza.');
         this.cdr.detectChanges();
       },
     });

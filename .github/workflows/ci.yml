@@ -1,0 +1,74 @@
+# CI: build i testy backendu (.NET 10 + PostgreSQL w Testcontainers) oraz frontendu (Angular).
+# Nie potrzebuje żadnych sekretów – testy backendu startują własny kontener PostgreSQL
+# (Docker jest dostępny na ubuntu-latest), a JwtKey / connection string nie są używane.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: angularapp1.client/package-lock.json
+
+      # Node 22 ma w zestawie npm 10, a package-lock.json jest generowany przez npm 11
+      # (pole "packageManager" w package.json). npm 10 przy `npm ci` zgłasza brakujące
+      # wpisy w lock file, więc instalujemy tę samą wersję npm co lokalnie.
+      - name: Setup npm 11.6.2
+        run: npm install -g npm@11.6.2
+
+      # Przed dotnet build: projekt serwera odwołuje się do angularapp1.client.esproj,
+      # a jego SDK przy buildzie korzysta z node_modules.
+      - name: npm ci
+        working-directory: angularapp1.client
+        run: npm ci
+
+      - name: dotnet build
+        run: dotnet build AngularApp1.slnx --configuration Release
+
+      # Testy CarStore / logowania na prawdziwym PostgreSQL (Testcontainers).
+      - name: dotnet test
+        run: dotnet test --project AngularApp1.Server.Tests --configuration Release --no-build
+
+      - name: npm run build
+        working-directory: angularapp1.client
+        run: npm run build
+
+      - name: npm test
+        working-directory: angularapp1.client
+        run: npm test -- --watch=false
+
+      # Na razie tylko informacyjnie: w zależnościach narzędzi (@angular/cli → tar) jest znana
+      # luka "high", której nie da się usunąć bez aktualizacji Angulara. Gdy `npm audit` będzie
+      # czysty, usuń continue-on-error – wtedy nowa luka high zatrzyma CI.
+      - name: npm audit
+        working-directory: angularapp1.client
+        run: npm audit --audit-level=high
+        continue-on-error: true

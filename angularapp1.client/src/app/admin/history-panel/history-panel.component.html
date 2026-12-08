@@ -1,0 +1,166 @@
+<section class="form-card">
+  <div class="form-card__head">
+    <h2>Historia kluczy (ostatnie 30 dni)</h2>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="close()">Zamknij</button>
+  </div>
+
+  <div class="custom-select-wrap form-grid__full" #historyDropdownRef>
+    <span class="custom-label">Wybierz klucz (auto), który chcesz sprawdzić</span>
+    <div class="custom-select-dropdown">
+      <div class="car-search">
+        <input type="text"
+               class="car-search__input"
+               [value]="historyQuery()"
+               (input)="onHistoryQueryInput(($any($event.target)).value)"
+               (focus)="onHistoryQueryFocus()"
+               (keydown.enter)="onHistoryQueryEnter()"
+               placeholder="Wpisz tablice, markę, model lub QR..."
+               autocomplete="off" />
+        <button type="button"
+                class="car-search__toggle"
+                [class.car-search__toggle--open]="historyDropdownOpen()"
+                (click)="$event.stopPropagation(); historyDropdownOpen.set(!historyDropdownOpen())"
+                aria-label="Pokaż listę aut">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+      </div>
+
+      @if (historyDropdownOpen()) {
+      <div class="settings-menu settings-menu--select">
+        <button type="button" class="settings-menu__item" (click)="onHistoryCarChange(null); historyDropdownOpen.set(false)">Wyczyść wybór</button>
+        @for (row of filteredHistoryCars(); track row.id) {
+        <button type="button" class="settings-menu__item" (click)="onHistoryCarChange(row.id); historyDropdownOpen.set(false)">
+          {{ row.brand }} {{ row.model }} - {{ row.registration || 'brak tablic' }} (Klucz: {{ keyKindLabel(row) }})
+        </button>
+        } @empty {
+        <div class="settings-menu__item settings-menu__item--empty">Brak pasujących aut</div>
+        }
+      </div>
+      }
+    </div>
+  </div>
+
+  @if (selectedHistoryCarId()) {
+  @if (selectedHistoryCar(); as car) {
+  <div class="history-summary">
+    <div><span class="muted">Auto:</span> <strong>{{ car.brand }} {{ car.model }}</strong></div>
+    <div><span class="muted">Tablice:</span> <strong>{{ car.registration || '-' }}</strong></div>
+    <div><span class="muted">Klucz:</span> <strong>{{ keyKindLabel(car) }}</strong></div>
+    <div><span class="muted">Kod QR:</span> <code>{{ car.qrCode || '-' }}</code></div>
+    <div><span class="muted">Status teraz:</span> <strong>{{ statusLabel(car.status) }}</strong></div>
+    <div><span class="muted">Posiada teraz:</span> <strong>{{ car.heldBy || '-' }}</strong></div>
+  </div>
+  }
+
+  <div class="table-wrap" style="margin-top: 1rem;">
+    <table>
+      <thead>
+        <tr>
+          <th>Kto zabrał</th>
+          <th>Zabrano o</th>
+          <th>Kto oddał</th>
+          <th>Zwrócono o</th>
+          <th>Czas używania</th>
+          <th>Notatka</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (historyLoading()) {
+        <tr><td colspan="7" class="muted" style="text-align: center; padding: 2rem;">Wczytywanie historii...</td></tr>
+        } @else if (historyRows().length === 0) {
+        <tr><td colspan="7" class="muted" style="text-align: center; padding: 2rem;">Brak historii dla tego kluczyka w wybranym okresie.</td></tr>
+        } @else {
+        @for (record of historyRows(); track record.id; let i = $index) {
+        @if (!isSessionRecord(record)) {
+        <!-- Zdarzenie LOST / FOUND - osobny wiersz, bez czasu używania. -->
+        <tr class="history-event">
+          <td>
+            <strong>{{ record.userDisplayName || record.user }}</strong>
+            <div class="muted">{{ record.user }}</div>
+          </td>
+          <td colspan="4">
+            {{ record.eventType === 'LOST' ? 'Oznaczono jako zagubiony' : 'Oznaczono jako odnaleziony' }}
+            <div class="muted">{{ record.takenAt | date: 'dd.MM.yyyy HH:mm' }}</div>
+          </td>
+          <td>
+            @if (record.note) {
+            <button type="button" class="btn btn--note btn--sm" (click)="noteOpened.emit(record)">
+              Notatka
+            </button>
+            } @else {
+            <span class="muted">-</span>
+            }
+          </td>
+          <td>
+            @if (record.eventType === 'LOST') {
+            <span class="badge badge--lost">{{ historyStatusLabel(record) }}</span>
+            } @else {
+            <span class="badge badge--free">{{ historyStatusLabel(record) }}</span>
+            }
+          </td>
+        </tr>
+        } @else {
+        <tr>
+          <td>
+            <strong>{{ record.userDisplayName || record.user }}</strong>
+            <div class="muted">{{ record.user }}</div>
+            @if (isTakeoverRecord(i)) {
+            <span class="history-flag history-flag--takeover"
+                  title="Klucz nie został zeskanowany jako zwrot przez {{ takeoverFromName(i) }} - {{ record.userDisplayName || record.user }} przejął(-ęła) go bez zeskanowania oddania.">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /><path d="M12 9v4M12 17h.01" /></svg>
+              Przejęto niezeskanowany klucz
+            </span>
+            }
+          </td>
+          <td>{{ record.takenAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+          <td>
+            @if (record.returnedBy) {
+            <strong>{{ record.returnedByDisplayName || record.returnedBy }}</strong>
+            <div class="muted">{{ record.returnedBy }}</div>
+            @if (isUnscannedReturn(record)) {
+            <span class="history-flag history-flag--warn" title="Zwrot nie został zeskanowany - wpis zamknął się sam, gdy klucz przejęła kolejna osoba.">
+              auto, bez skanu
+            </span>
+            }
+            } @else {
+            <span class="muted">-</span>
+            }
+          </td>
+          <td>
+            @if (record.returnedAt) {
+            {{ record.returnedAt | date: 'dd.MM.yyyy HH:mm' }}
+            } @else {
+            <span class="muted">-</span>
+            }
+          </td>
+          <td>
+            {{ formatDuration(record.durationMinutes) }}
+          </td>
+          <td>
+            @if (record.note) {
+            <button type="button" class="btn btn--note btn--sm" (click)="noteOpened.emit(record)">
+              Notatka
+            </button>
+            } @else {
+            <span class="muted">-</span>
+            }
+          </td>
+          <td>
+            @if (isOpenSession(record)) {
+            <span class="badge badge--busy">{{ historyStatusLabel(record) }}</span>
+            } @else if (isUnscannedReturn(record)) {
+            <span class="badge badge--warn" title="Poprzedni użytkownik nie zeskanował zwrotu tego klucza.">{{ historyStatusLabel(record) }}</span>
+            } @else {
+            <span class="badge badge--free">{{ historyStatusLabel(record) }}</span>
+            }
+          </td>
+        </tr>
+        }
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>

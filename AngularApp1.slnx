@@ -3,5 +3,6 @@
     <Build />
     <Deploy />
   </Project>
+  <Project Path="AngularApp1.Server.Tests/AngularApp1.Server.Tests.csproj" />
   <Project Path="AngularApp1.Server/AngularApp1.Server.csproj" />
 </Solution>

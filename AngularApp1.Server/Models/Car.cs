@@ -62,6 +62,38 @@ public class CarWriteRequest
     public string QrCode { get; set; } = string.Empty;
 }
 
+// Para kluczy jednego pojazdu (oryginał K-O-.. + zapas K-Z-..) dodawana jedną operacją.
+public class CarPairRequest
+{
+    [Required(ErrorMessage = "Podaj markę.")]
+    [MaxLength(100, ErrorMessage = "Marka może mieć najwyżej 100 znaków.")]
+    public string Brand { get; set; } = string.Empty;
+
+    [MaxLength(100, ErrorMessage = "Model może mieć najwyżej 100 znaków.")]
+    public string? Model { get; set; }
+
+    [Required(ErrorMessage = "Podaj tablice rejestracyjne.")]
+    [MaxLength(30, ErrorMessage = "Tablice rejestracyjne mogą mieć najwyżej 30 znaków.")]
+    public string Registration { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Brak danych klucza oryginalnego.")]
+    public CarKeySlot Original { get; set; } = new();
+
+    [Required(ErrorMessage = "Brak danych klucza zapasowego.")]
+    public CarKeySlot Spare { get; set; } = new();
+}
+
+public class CarKeySlot
+{
+    [Required(ErrorMessage = "Podaj nazwę kluczyka.")]
+    [MaxLength(50, ErrorMessage = "Nazwa kluczyka może mieć najwyżej 50 znaków.")]
+    public string KeyNumber { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Podaj kod QR.")]
+    [MaxLength(50, ErrorMessage = "Kod QR może mieć najwyżej 50 znaków.")]
+    public string QrCode { get; set; } = string.Empty;
+}
+
 public class CarNoteRequest
 {
     [MaxLength(2000, ErrorMessage = "Notatka jest za długa (max 2000 znaków).")]

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Car, CarWritePayload, HistoryRecord } from '../models/car.model';
+import { Car, CarPairPayload, CarWritePayload, HistoryRecord } from '../models/car.model';
 
 // Klient HTTP do API rejestru kluczy.
 @Injectable({ providedIn: 'root' })
@@ -24,6 +24,11 @@ export class CarService {
 
   createCar(payload: CarWritePayload): Observable<Car> {
     return this.http.post<Car>(this.apiUrl, payload);
+  }
+
+  // Oryginał + zapas naraz: zapisują się oba albo żaden.
+  createPair(payload: CarPairPayload): Observable<Car[]> {
+    return this.http.post<Car[]>(`${this.apiUrl}/pair`, payload);
   }
 
   updateCar(id: number, payload: CarWritePayload): Observable<Car> {

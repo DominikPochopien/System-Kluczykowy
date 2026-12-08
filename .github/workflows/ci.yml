@@ -38,6 +38,12 @@ jobs:
           cache: npm
           cache-dependency-path: angularapp1.client/package-lock.json
 
+      # Node 22 ma w zestawie npm 10, a package-lock.json jest generowany przez npm 11
+      # (pole "packageManager" w package.json). npm 10 przy `npm ci` zgłasza brakujące
+      # wpisy w lock file, więc instalujemy tę samą wersję npm co lokalnie.
+      - name: Setup npm 11.6.2
+        run: npm install -g npm@11.6.2
+
       # Przed dotnet build: projekt serwera odwołuje się do angularapp1.client.esproj,
       # a jego SDK przy buildzie korzysta z node_modules.
       - name: npm ci

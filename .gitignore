@@ -56,3 +56,9 @@ appsettings.*.local.json
 
 # Lokalne ustawienia Claude Code
 .claude/settings.local.json
+
+## Wyniki testów
+TestResults/
+
+# Lokalne wyniki pracy z Claude Code (nie commitować)
+Claude outputs/

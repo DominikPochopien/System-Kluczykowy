@@ -64,18 +64,21 @@ builder.Services.AddProblemDetails(options =>
 });
 
 // Sekrety (JwtKey, connection string) NIE są w repo.
-// Dev: dotnet user-secrets, produkcja: zmienne środowiskowe (Authentication__JwtKey itd.).
-// Wzór wymaganych kluczy: appsettings.Example.json.
+// Dev: dotnet user-secrets. Produkcja (.exe z publish): plik appsettings.Production.json obok .exe
+// albo zmienne środowiskowe (Authentication__JwtKey itd.).
+// Wzory: appsettings.Example.json, appsettings.Production.example.json.
+var configurationProblems = StartupConfigurationCheck.FindProblems(builder.Configuration, builder.Environment);
+if (configurationProblems.Count > 0)
+{
+    // Czytelny komunikat zamiast wyjątku ze stack trace – np. po dwukliku URUCHOM-APLIKACJE.bat.
+    Console.OutputEncoding = Encoding.UTF8;
+    Console.Error.WriteLine(StartupConfigurationCheck.FormatMessage(configurationProblems, builder.Environment));
+    Environment.ExitCode = 1;
+    return;
+}
+
 var authenticationSettings = new AuthenticationSettings();
 builder.Configuration.GetSection("Authentication").Bind(authenticationSettings);
-
-if (string.IsNullOrWhiteSpace(authenticationSettings.JwtKey) || authenticationSettings.JwtKey.Length < 32)
-{
-    throw new InvalidOperationException(
-        "Brak lub za krótki Authentication:JwtKey (min. 32 znaki). " +
-        "Lokalnie ustaw go przez 'dotnet user-secrets set \"Authentication:JwtKey\" \"...\"', " +
-        "w produkcji przez zmienną środowiskową Authentication__JwtKey.");
-}
 
 builder.Services.AddSingleton(authenticationSettings);
 builder.Services.AddSingleton<JwtService>();
@@ -106,14 +109,8 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    throw new InvalidOperationException(
-        "Brak ConnectionStrings:DefaultConnection. " +
-        "Lokalnie ustaw go przez 'dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"...\"', " +
-        "w produkcji przez zmienną środowiskową ConnectionStrings__DefaultConnection.");
-}
+// Obecność sprawdzona wyżej (StartupConfigurationCheck).
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
@@ -146,6 +143,10 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// Nagłówki X-Forwarded-* czytamy TYLKO za reverse proxy (np. Render – etap 8): ForwardedHeaders:Enabled = true
+// (zmienna środowiskowa ForwardedHeaders__Enabled=true). Bez proxy (.exe na komputerze w sieci Wi-Fi)
+// zostaje wyłączone – inaczej każdy w sieci mógłby podać fałszywy X-Forwarded-For i obejść limit logowania.
+var useForwardedHeaders = builder.Configuration.GetValue("ForwardedHeaders:Enabled", false);
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -162,7 +163,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 // Musi być pierwsze – kolejne middleware (HTTPS, limit logowania) widzą prawdziwy adres i schemat klienta.
-app.UseForwardedHeaders();
+if (useForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
 
 // Łapie nieobsłużone wyjątki z dalszej części potoku, loguje je i zwraca JSON
 // (ProblemDetails skonfigurowane wyżej) zamiast strony błędu / stack trace.
@@ -184,8 +188,8 @@ using (var scope = app.Services.CreateScope())
     catch (Exception ex)
     {
         logger.LogError(ex,
-            "Nie udało się połączyć z PostgreSQL. Sprawdź ConnectionStrings:DefaultConnection " +
-            "(user-secrets lub zmienna środowiskowa ConnectionStrings__DefaultConnection) i czy baza istnieje.");
+            "Nie udało się połączyć z PostgreSQL. Sprawdź ConnectionStrings:DefaultConnection i czy baza istnieje. {Where}",
+            string.Join(" ", StartupConfigurationCheck.WhereToConfigure(app.Environment)));
         throw;
     }
 }

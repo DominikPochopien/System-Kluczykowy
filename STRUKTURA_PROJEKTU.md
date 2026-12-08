@@ -76,7 +76,7 @@ Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
 
 ## ▶️ Uruchomienie (skrót z README)
 
-1. `1-URUCHOM-API.bat` — startuje backend (`AngularApp1.Server`, port `5296`)
-2. `2-URUCHOM-FRONT.bat` — startuje frontend (`angularapp1.client`, `https://localhost:4200`)
+- `URUCHOM-DEV.bat` — programowanie: okna API (`dotnet run`) i frontendu (`npm start`), przeglądarka na `https://localhost:4200`
+- `ZBUDUJ-EXE.bat` → `publish\URUCHOM-APLIKACJE.bat` — gotowa aplikacja (`.exe`), `https://localhost:5001`; pierwsza konfiguracja w README, sekcja „Uruchamianie”
 
 Konta: tworzone przy pierwszym starcie z konfiguracji `Seed:AdminPassword` / `Seed:TestUsersPassword` — patrz README, sekcja „Konta użytkowników”.

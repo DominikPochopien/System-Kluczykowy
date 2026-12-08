@@ -13,6 +13,10 @@
   <ItemGroup>
     <!-- Wzór konfiguracji – tylko dokumentacja, nie trafia do bin/ ani do publish. -->
     <Content Update="appsettings.Example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <!-- Prawdziwy appsettings.Production.json leży tylko lokalnie obok .exe (publish\) – publish
+         nie może go nadpisać pustym plikiem z repo. Do publish trafia sam wzór. -->
+    <Content Update="appsettings.Production.json" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.Production.example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

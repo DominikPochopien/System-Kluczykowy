@@ -102,7 +102,7 @@ dotnet user-secrets set "Seed:AdminPassword" "<twoje hasło admina>"
 dotnet user-secrets set "Seed:TestUsersPassword" "<wspólne hasło kont testowych>"
 ```
 
-W produkcji – zmienna środowiskowa `Seed__AdminPassword` (podwójny podkreślnik) tylko na czas pierwszego startu; po utworzeniu konta można ją usunąć.
+W produkcji – `Seed:AdminPassword` w `publishppsettings.Production.json` (patrz [Uruchamianie](#uruchamianie)) albo zmienna środowiskowa `Seed__AdminPassword` (podwójny podkreślnik), tylko na czas pierwszego startu; po utworzeniu konta można ją usunąć.
 
 ### Migracje bazy
 
@@ -117,42 +117,84 @@ dotnet ef migrations script -o schemat.sql       # podgląd SQL bez łączenia z
 
 ---
 
-## Uruchomienie lokalne
+## Uruchamianie
 
-### 1. Baza PostgreSQL (Wymagane tylko przy pierwszym uruchomieniu na nowym komputerze)
-W pgAdmin utwórz bazę o nazwie `system_kluczykowy`. 
-Następnie w plikach `appsettings.json` oraz `appsettings.Development.json` (w projekcie AngularApp1.Server) podmień hasło w connection stringu na hasło do swojego lokalnego użytkownika `postgres`:
-`Password=TWOJE_HASLO`
+Dwa tryby, oba bez Dockera:
 
-### 2. Start aplikacji
+| Tryb | Plik | Kiedy | Co musi być zainstalowane |
+| :--- | :--- | :--- | :--- |
+| **Programowanie (DEV)** | `URUCHOM-DEV.bat` | gdy zmieniasz kod | .NET SDK 10, Node.js LTS |
+| **Gotowa aplikacja (EXE)** | `ZBUDUJ-EXE.bat` → `publish\URUCHOM-APLIKACJE.bat` | pokaz, codzienne używanie | nic – środowisko .NET jest w folderze `publish` |
 
-**Opcja A: Visual Studio (Zalecane - 1 kliknięcie)**
-Najszybszy i najwygodniejszy sposób:
-1. Otwórz rozwiązanie (`AngularApp1.slnx` lub `.sln`) w Visual Studio.
-2. Upewnij się, że projekt startowy to `AngularApp1.Server`.
-3. Kliknij zielony przycisk **"Play" (profil https)** na górnym pasku lub wciśnij **F5**.
-*Visual Studio automatycznie uruchomi zarówno API (backend), jak i serwer Angulara (frontend).*
+> **Ważne:** baza jest w chmurze (Supabase), ale sama aplikacja działa na Twoim komputerze. Jest dostępna **tylko wtedy, gdy komputer jest włączony** i okno aplikacji jest otwarte. Praca 24/7 bez Twojego komputera to etap 8 (Docker + hosting, patrz [plan](docs/PLAN_NAPRAWY.md)).
 
-**Opcja B: Bez Visual Studio (Skrypty .bat)**
-Jeśli używasz innego edytora kodu (np. VS Code):
-1. Uruchom plik `1-URUCHOM-API.bat`
-2. Uruchom plik `2-URUCHOM-FRONT.bat`
-3. Otwórz przeglądarkę pod adresem `https://localhost:4200`
+### Tryb DEV – programowanie
 
-*Uwaga: Przy pierwszym starcie API za pomocą Entity Framework samo utworzy tabele w bazie, konta z konfiguracji `Seed:*` (patrz [Konta użytkowników](#konta-użytkowników)), a w środowisku Development – przykładowe auta.*
+1. **Raz:** konfiguracja dev w user-secrets (poza repo), w folderze `AngularApp1.Server`:
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection string do kluczyki-dev>"
+   dotnet user-secrets set "Authentication:JwtKey" "<losowy tekst, min. 32 znaki>"
+   dotnet user-secrets set "Seed:AdminPassword" "<hasło admina>"
+   ```
+   Format connection stringa do Supabase: [`docs/supabase/README.md`](docs/supabase/README.md).
+2. Dwuklik **`URUCHOM-DEV.bat`**. Otworzą się dwa okna:
+   - **API** – `dotnet run --launch-profile api` (`https://localhost:7181`),
+   - **Frontend** – `npm start` (Angular z automatycznym odświeżaniem). Jeśli nie ma `node_modules`, najpierw wykona się `npm ci`.
+3. Skrypt czeka, aż frontend zacznie odpowiadać (do 60 s, przy pierwszym `npm ci` do 5 min), i otwiera **https://localhost:4200**.
+4. Telefon w tej samej sieci Wi-Fi: adres **Network** z okna Frontend, np. `https://192.168.x.x:4200`. Zaakceptuj ostrzeżenie o certyfikacie.
 
-**Opcja C: Testowanie na telefonie (urządzenia w tej samej sieci)**
+Zamknięcie okna API albo Frontend zatrzymuje tę część aplikacji. Visual Studio (F5, profil `https`) dalej działa jak wcześniej.
 
-Aby sprawdzić aplikację na smartfonie bez konieczności wdrażania jej na serwer:
+### Tryb EXE – gotowa aplikacja
 
-1. Uruchom aplikację (korzystając z Opcji A lub B).
-2. Otwórz konsolę/terminal, w którym działa serwer Angulara.
-3. Znajdź w logach adres oznaczony jako **Network** (będzie wyglądał podobnie do `https://192.168.x.x:4200/`). 
-   > **Ważne:** Zamiast `x.x` zobaczysz swoje lokalne IP. Ten adres może ulegać zmianom (np. po resecie routera lub zmianie sieci),
-   > dlatego **za każdym razem sprawdzaj aktualny adres w terminalu** po uruchomieniu aplikacji.
-4. Przepisz ten dokładny adres do przeglądarki na swoim telefonie.
+#### Pierwsza konfiguracja (raz)
 
-*Wskazówka: Aby to zadziałało, Twój komputer oraz telefon muszą być połączone z tą samą siecią (np. tym samym domowym Wi-Fi).*
+**1. Baza w Supabase.** Projekt `kluczyki-prod` (osobny niż dev), connection string z **Connect → Session pooler** zamieniony na format Npgsql – [`docs/supabase/README.md`](docs/supabase/README.md). Tabele utworzą się same przy pierwszym starcie aplikacji.
+
+**2. Budowanie.** Dwuklik **`ZBUDUJ-EXE.bat`** (potrzebne .NET SDK i Node.js – tylko na komputerze, na którym budujesz). Skrypt:
+- wykonuje `dotnet publish AngularApp1.Server -c Release -r win-x64 --self-contained` – publish sam buduje Angulara (`ng build`, przez `angularapp1.client.esproj`) i wkłada go do `wwwroot`,
+- publikuje do `publish-tmp\` i kopiuje do `publish\` **z pominięciem** `appsettings.Production.json` i `cert.pfx`, więc Twoja lokalna konfiguracja nigdy nie zostanie nadpisana,
+- kopiuje `URUCHOM-APLIKACJE.bat` do `publish\`, sprawdza, że jest `AngularApp1.Server.exe` i `wwwroot\index.html`, i wypisuje „Gotowe”.
+
+Folder `publish\` (ok. 120 MB) jest w `.gitignore` i można go skopiować na inny komputer z Windows bez .NET.
+
+**3. Plik `publish\appsettings.Production.json`.** Skopiuj wzór `publish\appsettings.Production.example.json` jako `publish\appsettings.Production.json` i wpisz prawdziwe wartości. Ten plik jest **tylko lokalnie obok .exe**, nie trafia do Gita (plik `appsettings.Production.json` w `AngularApp1.Server` ma puste wartości i nie jest kopiowany do publish).
+
+| Klucz | Wymagany | Co wpisać |
+| :--- | :--- | :--- |
+| `ConnectionStrings:DefaultConnection` | tak | connection string do `kluczyki-prod` (Session pooler, port 5432, `SSL Mode=Require`) |
+| `Authentication:JwtKey` | tak | losowy tekst, min. 32 znaki, **inny niż w dev** – patrz polecenie niżej |
+| `Seed:AdminPassword` | opcjonalnie | hasło konta `admin` tworzonego przy pierwszym starcie na pustej bazie; po utworzeniu konta usuń ten klucz |
+| `App:PublicUrls` | nie | notatka: adresy, pod którymi wchodzą użytkownicy. Aplikacja tego nie czyta – adres w kodach QR ustawia `publicBaseUrl` (punkt 7) |
+| `Kestrel:Endpoints:Http:Url` | – | `http://localhost:5000` – tylko ten komputer, przekierowuje na HTTPS |
+| `Kestrel:Endpoints:Https:Url` | – | `https://0.0.0.0:5001` – nasłuch w całej sieci lokalnej (telefony) |
+| `Kestrel:Endpoints:Https:Certificate:Path` / `Password` | tak | `cert.pfx` (ścieżka względem folderu `publish`) i hasło z kroku 4 |
+
+Klucz JWT wygenerujesz w PowerShellu:
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Jeśli czegoś brakuje albo została wartość ze wzoru (tekst `PRZYKLADOW...`), aplikacja nie startuje i wypisuje po polsku, który klucz uzupełnić i w którym pliku. Zamiast pliku można użyć zmiennych środowiskowych z podwójnym podkreślnikiem, np. `Authentication__JwtKey`.
+
+**4. Certyfikat HTTPS dla telefonów.** Kamera w przeglądarce działa tylko przez HTTPS. Dwuklik **`UTWORZ-CERTYFIKAT.bat`** – pyta o hasło (nie zapisuje go nigdzie) i tworzy `publish\cert.pfx` przez `dotnet dev-certs https -ep`. To samo hasło wpisz w `Kestrel:Endpoints:Https:Certificate:Password`.
+- `dotnet dev-certs` wymaga .NET SDK – na komputerze bez SDK nie zadziała. Certyfikat tworzysz na komputerze deweloperskim i kopiujesz `cert.pfx` razem z folderem `publish`.
+- Certyfikat jest wystawiony na `localhost`, więc telefon pokaże ostrzeżenie – zaakceptuj je raz.
+- `cert.pfx` zawiera klucz prywatny: nie wysyłaj go nikomu (`*.pfx` jest w `.gitignore`).
+
+**5. Zapora Windows.** Przy pierwszym starcie Windows zapyta o dostęp dla `AngularApp1.Server` – zaznacz **Sieci prywatne** (nie publiczne). Sieć Wi-Fi musi mieć w Windows profil **Prywatna** (Ustawienia → Sieć i Internet → Wi-Fi → właściwości). Jeśli pominiesz okno: Zabezpieczenia Windows → Zapora → *Zezwalaj aplikacji na dostęp przez zaporę*.
+
+**6. Start.** Dwuklik **`publish\URUCHOM-APLIKACJE.bat`**. Skrypt wypisuje adresy:
+- na tym komputerze: **https://localhost:5001**,
+- dla telefonów w tej samej sieci Wi-Fi: **https://&lt;IP komputera&gt;:5001** (odczytany automatycznie),
+
+i otwiera przeglądarkę, gdy aplikacja wystartuje. **Zamknięcie okna zatrzymuje aplikację.** Adres IP może się zmienić po restarcie routera – sprawdzaj go w oknie skryptu (docelowo warto ustawić stały adres w routerze).
+
+**7. Kody QR – przed wydrukiem etykiet.** W `angularapp1.client/src/environments/environment.ts` ustaw `publicBaseUrl` na adres, pod którym wchodzą telefony (np. `https://192.168.1.50:5001`), i zbuduj aplikację ponownie (`ZBUDUJ-EXE.bat`). Zwykły aparat telefonu otwiera adres zapisany w kodzie – po zmianie adresu (np. przejście na hosting w etapie 8) etykiety trzeba wydrukować ponownie.
+
+#### Aktualizacja aplikacji
+
+Po zmianach w kodzie zamknij okno aplikacji i uruchom `ZBUDUJ-EXE.bat` jeszcze raz – `appsettings.Production.json` i `cert.pfx` zostaną bez zmian.
 
 ---
 
@@ -184,39 +226,10 @@ Numery wewnętrzne kluczy: `K-O-XX` (oryginalny), `K-Z-XX` (zapasowy).
 
 ---
 
-## Telefon w sieci Wi-Fi
-
-1. Na PC: `ipconfig` → zapisz adres IP
-2. Na telefonie (to samo Wi-Fi): `https://TWOJE_IP:4200`
-3. Zaakceptuj certyfikat developerski w przeglądarce
-
----
-
-## Wdrożenie na serwer
-
-Na serwerze **nie** uruchamiaj `npm start` — to tryb developerski.
-
-```bash
-cd AngularApp1.Server
-dotnet publish -c Release -o ./publish
-```
-
-Ustaw połączenie z PostgreSQL w `publish/appsettings.Production.json`, potem:
-
-```bash
-cd publish
-set ASPNETCORE_ENVIRONMENT=Production
-dotnet AngularApp1.Server.dll --urls "http://0.0.0.0:5000"
-```
-
-Wejdź na adres API, np. `http://IP_SERWERA:5000/login`.
-
-Bez HTTPS dodaj w produkcji: `"UseHttpsRedirection": false`.
-
----
-
 ## Gdy coś nie działa
 
-- **Błąd bazy** — sprawdź hasło i czy istnieje baza `system_kluczykowy`
+- **Aplikacja nie startuje** — przeczytaj komunikat w oknie: wypisuje, którego klucza brakuje i w którym pliku go uzupełnić
+- **Błąd bazy** — sprawdź connection string (host i użytkownik z Supabase → Connect → Session pooler) i hasło
 - **Logowanie nie działa** — otwórz `/api/cars` (401 = API działa; 404 = zły adres)
-- **Strona lokalnie** — zawsze **https://localhost:4200**, nie port API
+- **Strona lokalnie** — DEV: **https://localhost:4200** (nie port API), EXE: **https://localhost:5001**
+- **Telefon nie łączy się z EXE** — ta sama sieć Wi-Fi, profil sieci „Prywatna”, zgoda w Zaporze Windows, aktualny adres IP z okna `URUCHOM-APLIKACJE.bat`

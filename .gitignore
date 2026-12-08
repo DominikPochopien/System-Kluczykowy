@@ -37,6 +37,8 @@ npm-debug.log*
 !.env.example
 *.pem
 *.key
+# Certyfikaty HTTPS (np. publish\cert.pfx z UTWORZ-CERTYFIKAT.bat)
+*.pfx
 
 ## IDE
 .idea/

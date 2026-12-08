@@ -467,6 +467,35 @@
           <tr><td colspan="7" class="muted" style="text-align: center; padding: 2rem;">Brak historii dla tego kluczyka w wybranym okresie.</td></tr>
           } @else {
           @for (record of historyRows(); track record.id; let i = $index) {
+          @if (!isSessionRecord(record)) {
+          <!-- Zdarzenie LOST / FOUND - osobny wiersz, bez czasu używania. -->
+          <tr class="history-event">
+            <td>
+              <strong>{{ record.userDisplayName || record.user }}</strong>
+              <div class="muted">{{ record.user }}</div>
+            </td>
+            <td colspan="4">
+              {{ record.eventType === 'LOST' ? 'Oznaczono jako zagubiony' : 'Oznaczono jako odnaleziony' }}
+              <div class="muted">{{ record.takenAt | date: 'dd.MM.yyyy HH:mm' }}</div>
+            </td>
+            <td>
+              @if (record.note) {
+              <button type="button" class="btn btn--note btn--sm" (click)="openHistoryNote(record)">
+                Notatka
+              </button>
+              } @else {
+              <span class="muted">-</span>
+              }
+            </td>
+            <td>
+              @if (record.eventType === 'LOST') {
+              <span class="badge badge--lost">{{ historyStatusLabel(record) }}</span>
+              } @else {
+              <span class="badge badge--free">{{ historyStatusLabel(record) }}</span>
+              }
+            </td>
+          </tr>
+          } @else {
           <tr>
             <td>
               <strong>{{ record.userDisplayName || record.user }}</strong>
@@ -513,7 +542,7 @@
               }
             </td>
             <td>
-              @if (record.status === 'W użyciu') {
+              @if (isOpenSession(record)) {
               <span class="badge badge--busy">{{ historyStatusLabel(record) }}</span>
               } @else if (isUnscannedReturn(record)) {
               <span class="badge badge--warn" title="Poprzedni użytkownik nie zeskanował zwrotu tego klucza.">{{ historyStatusLabel(record) }}</span>
@@ -522,6 +551,7 @@
               }
             </td>
           </tr>
+          }
           }
           }
         </tbody>

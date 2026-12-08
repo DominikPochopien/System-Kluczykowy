@@ -7,9 +7,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace AngularApp1.Server.Controllers;
 
 // API rejestru kluczy (CRUD, zabranie/zwrot, historia).
+// Kody odpowiedzi: 400 – niepoprawne dane / operacja niedozwolona, 404 – brak rekordu,
+// 409 – konflikt (klucz w użyciu albo równoczesna zmiana przez kogoś innego).
 [ApiController]
 [Route("api/cars")]
 [Authorize]
+[TypeFilter(typeof(ConcurrencyConflictFilter))]
 public class CarsController : ControllerBase
 {
     private readonly CarStore _cars;
@@ -21,14 +24,16 @@ public class CarsController : ControllerBase
 
     [HttpGet]
     [Authorize(Roles = "Admin")]
-    public ActionResult<IEnumerable<Car>> GetAll() => Ok(_cars.GetAll());
+    public ActionResult<IEnumerable<CarDto>> GetAll() =>
+        Ok(_cars.GetAll().Select(CarDto.FromEntity));
 
     [HttpGet("registry")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<IEnumerable<Car>> GetRegistry() => Ok(_cars.GetRegistry());
+    public ActionResult<IEnumerable<CarDto>> GetRegistry() =>
+        Ok(_cars.GetRegistry().Select(CarDto.FromEntity));
 
     [HttpGet("by-qr/{code}")]
-    public ActionResult<Car> GetByQr(string code)
+    public ActionResult<CarDto> GetByQr(string code)
     {
         var car = _cars.FindByQrCode(code);
         if (car is null)
@@ -36,147 +41,80 @@ public class CarsController : ControllerBase
             return NotFound(new { message = "Nie znaleziono kluczyka." });
         }
 
-        return Ok(MaskHolderForEmployee(car));
+        return Ok(ToDtoForCurrentUser(car));
     }
 
     [HttpPost]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> Create([FromBody] CarWriteRequest request)
-    {
-        var (car, error) = _cars.Create(request);
-        return error is null ? Created($"/api/cars/{car!.Id}", car) : BadRequest(new { message = error });
-    }
+    public ActionResult<CarDto> Create([FromBody] CarWriteRequest request) =>
+        ToActionResult(_cars.Create(request),
+            car => Created($"/api/cars/{car.Id}", CarDto.FromEntity(car)));
 
     [HttpPut("{id:int}")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> Update(int id, [FromBody] CarWriteRequest request)
-    {
-        var (car, error) = _cars.Update(id, request);
-        if (error is not null)
-        {
-            return BadRequest(new { message = error });
-        }
-
-        return car is null ? NotFound(new { message = "Nie znaleziono auta." }) : Ok(car);
-    }
+    public ActionResult<CarDto> Update(int id, [FromBody] CarWriteRequest request) =>
+        ToActionResult(_cars.Update(id, request), car => Ok(CarDto.FromEntity(car)));
 
     [HttpPost("{id:int}/note")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> UpdateNote(int id, [FromBody] CarNoteRequest? request)
-    {
-        var (car, error) = _cars.UpdateNote(id, request?.Note);
-        if (error is not null)
-        {
-            return BadRequest(new { message = error });
-        }
-
-        return car is null ? NotFound(new { message = "Nie znaleziono auta." }) : Ok(car);
-    }
+    public ActionResult<CarDto> UpdateNote(int id, [FromBody] CarNoteRequest? request) =>
+        ToActionResult(_cars.UpdateNote(id, request?.Note), car => Ok(CarDto.FromEntity(car)));
 
     [HttpDelete("{id:int}")]
     [Authorize(Roles = "Admin")]
-    public ActionResult Delete(int id)
-    {
-        var (ok, error) = _cars.Delete(id);
-        if (!ok)
-        {
-            return error?.Contains("użyciu") == true
-                ? Conflict(new { message = error })
-                : BadRequest(new { message = error });
-        }
-
-        return NoContent();
-    }
+    public ActionResult Delete(int id) =>
+        ToActionResult(_cars.Delete(id), _ => NoContent());
 
     [HttpPost("take")]
-    public ActionResult<Car> Take([FromBody] CarActionRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.QrCode))
-        {
-            return BadRequest(new { message = "Brak kodu QR." });
-        }
-
-        var loginId = GetLoginId();
-        var (car, error) = _cars.Take(request.QrCode, loginId, request.Force, request.Note);
-        if (error is not null)
-        {
-            return BadRequest(new { message = error });
-        }
-
-        return Ok(MaskHolderForEmployee(car!));
-    }
+    public ActionResult<CarDto> Take([FromBody] CarActionRequest request) =>
+        ToActionResult(_cars.Take(request.QrCode, GetLoginId(), request.Force, request.Note),
+            car => Ok(ToDtoForCurrentUser(car)));
 
     [HttpPost("return")]
-    public ActionResult<Car> Return([FromBody] CarActionRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.QrCode))
-        {
-            return BadRequest(new { message = "Brak kodu QR." });
-        }
+    public ActionResult<CarDto> Return([FromBody] CarActionRequest request) =>
+        ToActionResult(_cars.Return(request.QrCode, GetLoginId()),
+            car => Ok(ToDtoForCurrentUser(car)));
 
-        var loginId = GetLoginId();
-        var (car, error) = _cars.Return(request.QrCode, loginId);
-        if (error is not null)
-        {
-            return BadRequest(new { message = error });
-        }
-
-        return Ok(MaskHolderForEmployee(car!));
-    }
-
+    // Użytkownik zawsze z tokena – nie da się podpisać cudzym loginem.
     [HttpPost("{id:int}/return")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> ReturnById(int id)
-    {
-        // Użytkownik zawsze z tokena – nie da się podpisać cudzym loginem.
-        var (car, error) = _cars.ReturnById(id, GetLoginId());
-        return error is null ? Ok(car) : BadRequest(new { message = error });
-    }
+    public ActionResult<CarDto> ReturnById(int id) =>
+        ToActionResult(_cars.ReturnById(id, GetLoginId()), car => Ok(CarDto.FromEntity(car)));
 
     [HttpPost("{id:int}/lost")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> MarkLost(int id)
-    {
-        // Użytkownik zawsze z tokena – nie da się podpisać cudzym loginem.
-        var (car, error) = _cars.MarkLost(id, GetLoginId());
-        return error is null ? Ok(car) : BadRequest(new { message = error });
-    }
+    public ActionResult<CarDto> MarkLost(int id) =>
+        ToActionResult(_cars.MarkLost(id, GetLoginId()), car => Ok(CarDto.FromEntity(car)));
 
     [HttpPost("{id:int}/found")]
     [Authorize(Roles = "Admin")]
-    public ActionResult<Car> MarkFound(int id)
-    {
-        var (car, error) = _cars.MarkFound(id);
-        return error is null ? Ok(car) : BadRequest(new { message = error });
-    }
+    public ActionResult<CarDto> MarkFound(int id) =>
+        ToActionResult(_cars.MarkFound(id, GetLoginId()), car => Ok(CarDto.FromEntity(car)));
+
+    [HttpGet("{id:int}/history")]
+    [Authorize(Roles = "Admin")]
+    public ActionResult<IEnumerable<CarHistoryRecord>> GetHistory(int id) =>
+        Ok(_cars.GetHistory(id));
 
     private string GetLoginId() =>
         User.FindFirstValue(ClaimTypes.Name) ??
         User.Identity?.Name ??
         "unknown";
 
-    // Pracownik nie widzi, kto ma auto - zostawiamy heldBy tylko gdy to on sam.
-    private Car MaskHolderForEmployee(Car car)
+    // Admin widzi wszystko; pracownik – tylko swoje dane (patrz CarDto.ForEmployee).
+    private CarDto ToDtoForCurrentUser(Car car) =>
+        User.IsInRole("Admin") ? CarDto.FromEntity(car) : CarDto.ForEmployee(car, GetLoginId());
+
+    // Zamienia wynik CarStore na odpowiedź HTTP według rodzaju błędu.
+    private ActionResult ToActionResult<T>(StoreResult<T> result, Func<T, ActionResult> onSuccess)
     {
-        if (User.IsInRole("Admin"))
+        var body = new { message = result.Message };
+        return result.Error switch
         {
-            return car;
-        }
-
-        var me = GetLoginId();
-        var holder = car.HeldBy?.Trim() ?? string.Empty;
-        if (!string.Equals(holder, me, StringComparison.OrdinalIgnoreCase))
-        {
-            car.HeldBy = null;
-        }
-
-        car.LostBy = null;
-        car.ReturnedBy = null;
-        return car;
+            null => onSuccess(result.Value!),
+            StoreError.NotFound => NotFound(body),
+            StoreError.Conflict => Conflict(body),
+            _ => BadRequest(body),
+        };
     }
-
-    [HttpGet("{id:int}/history")]
-    [Authorize(Roles = "Admin")]
-    public ActionResult<IEnumerable<CarHistoryRecord>> GetHistory(int id) =>
-    Ok(_cars.GetHistory(id));
 }

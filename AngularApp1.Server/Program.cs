@@ -3,6 +3,7 @@ using AngularApp1.Server.Data;
 using AngularApp1.Server.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
@@ -17,8 +18,49 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Błędy walidacji ([Required], [MaxLength]) → 400 w standardowym formacie
+        // ValidationProblemDetails + pole "message", które frontend pokazuje użytkownikowi.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var problem = new ValidationProblemDetails(context.ModelState)
+            {
+                Status = StatusCodes.Status400BadRequest,
+            };
+
+            // Klucze "$..." i puste to błędy samego JSON-a (np. zły typ, brak treści) –
+            // ich komunikaty są techniczne i po angielsku, więc zastępujemy je ogólnym.
+            var malformedBody = context.ModelState.Any(e =>
+                e.Value?.Errors.Count > 0 && (e.Key.Length == 0 || e.Key.StartsWith('$')));
+            problem.Extensions["message"] = malformedBody
+                ? "Nieprawidłowe dane żądania."
+                : string.Join(" ", problem.Errors.SelectMany(e => e.Value).Distinct());
+
+            return new BadRequestObjectResult(problem);
+        };
     });
 builder.Services.AddOpenApi();
+
+// Nieobsłużony wyjątek → 500 jako ProblemDetails z polem "message".
+// Szczegóły błędu (treść wyjątku) tylko w środowisku deweloperskim.
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        if (context.ProblemDetails.Status is not >= StatusCodes.Status500InternalServerError)
+        {
+            return;
+        }
+
+        context.ProblemDetails.Title = "Wystąpił błąd serwera.";
+        context.ProblemDetails.Extensions["message"] = "Wystąpił błąd serwera.";
+        context.ProblemDetails.Detail = builder.Environment.IsDevelopment()
+            ? context.Exception?.ToString()
+            : null;
+    };
+});
 
 // Sekrety (JwtKey, connection string) NIE są w repo.
 // Dev: dotnet user-secrets, produkcja: zmienne środowiskowe (Authentication__JwtKey itd.).
@@ -119,6 +161,10 @@ var app = builder.Build();
 
 // Musi być pierwsze – kolejne middleware (HTTPS, limit logowania) widzą prawdziwy adres i schemat klienta.
 app.UseForwardedHeaders();
+
+// Łapie nieobsłużone wyjątki z dalszej części potoku, loguje je i zwraca JSON
+// (ProblemDetails skonfigurowane wyżej) zamiast strony błędu / stack trace.
+app.UseExceptionHandler();
 
 using (var scope = app.Services.CreateScope())
 {

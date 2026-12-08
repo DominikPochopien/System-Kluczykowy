@@ -22,16 +22,25 @@ export interface CarWritePayload {
   keyNumber: string;
   qrCode: string;
 }
+// SESSION – zabranie i zwrot klucza; LOST / FOUND – oznaczenie jako zagubiony / odnaleziony.
+export type HistoryEventType = 'SESSION' | 'LOST' | 'FOUND';
+
 export interface HistoryRecord {
   id: number;
   carId: number;
+  eventType: HistoryEventType;
+  // SESSION: kto zabrał; LOST/FOUND: kto oznaczył.
   user: string;
   userDisplayName: string;
+  // SESSION: kiedy zabrano; LOST/FOUND: kiedy nastąpiło zdarzenie.
   takenAt: string;
   returnedAt: string | null;
   returnedBy: string | null;
   returnedByDisplayName: string | null;
   durationMinutes: number | null;
+  // Sesja zamknięta automatycznie, bo klucz przejęła inna osoba (wpis FORCE_RETURN).
+  closedByTakeover: boolean;
+  // Etykieta z backendu – tylko do wyświetlenia, nie do logiki.
   status: string;
   note?: string | null;
 }

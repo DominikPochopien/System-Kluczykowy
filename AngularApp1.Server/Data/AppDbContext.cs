@@ -24,7 +24,14 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Registration).HasMaxLength(30).IsRequired();
             entity.Property(x => x.KeyNumber).HasMaxLength(50).IsRequired();
             entity.Property(x => x.QrCode).HasMaxLength(50).IsRequired();
-            entity.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            // Enum KeyStatus zapisywany jako dotychczasowe napisy "FREE"/"IN_USE"/"LOST" –
+            // istniejące dane w kolumnie się nie zmieniają, migracja nie jest potrzebna.
+            entity.Property(x => x.Status)
+                .HasMaxLength(20)
+                .IsRequired()
+                .HasConversion(
+                    status => KeyStatusCodes.ToCode(status),
+                    code => KeyStatusCodes.FromCode(code));
             entity.Property(x => x.HeldBy).HasMaxLength(255);
             entity.Property(x => x.ReturnedBy).HasMaxLength(255);
             entity.Property(x => x.LostBy).HasMaxLength(255);

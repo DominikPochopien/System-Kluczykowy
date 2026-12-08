@@ -1,0 +1,170 @@
+// Pole wyszukiwania auta z rozwijaną listą oraz przycisk-lista (custom select).
+@mixin search {
+  .custom-select-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    width: 100%;
+  }
+
+  .custom-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #5a6f82;
+  }
+
+  .custom-select-dropdown {
+    position: relative;
+    width: 100%;
+  }
+
+  .car-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .car-search__input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid rgba(11, 42, 74, 0.18);
+    border-radius: 12px;
+    padding: 0.75rem 2.75rem 0.75rem 1rem;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #0b2a4a;
+    background: #fff;
+    transition: border-color 0.2s ease;
+  }
+
+  .car-search__input:focus {
+    border-color: #1f7a3a;
+    outline: none;
+  }
+
+  .car-search__input::placeholder {
+    color: #8a9aab;
+    font-weight: 500;
+  }
+
+  .car-search__toggle {
+    position: absolute;
+    right: 0.45rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #6b7c8d;
+    cursor: pointer;
+  }
+
+  .car-search__toggle--open svg {
+    transform: rotate(180deg);
+  }
+
+  .car-search__toggle svg {
+    transition: transform 0.2s ease;
+  }
+
+  :host-context(body.dark-theme) {
+    .custom-label {
+      color: var(--text-main);
+    }
+
+    .car-search__input {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border-color: var(--frame);
+    }
+
+    .car-search__input:focus {
+      border-color: var(--accent);
+    }
+
+    .car-search__input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .car-search__toggle {
+      color: var(--text-muted);
+    }
+  }
+}
+
+@mixin button {
+  .custom-select-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid rgba(11, 42, 74, 0.18);
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #0b2a4a;
+    background: #fff;
+    transition: border-color 0.2s ease;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .custom-select-btn:disabled {
+    cursor: not-allowed;
+    background: #f7f9fb;
+    color: #8a9aab;
+  }
+
+  .custom-select-btn__text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 10px;
+  }
+
+  .custom-select-btn:hover,
+  .custom-select-btn--active {
+    border-color: #10b981;
+  }
+
+  .custom-select-btn--active svg {
+    transform: rotate(180deg);
+  }
+
+  .custom-select-btn svg {
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+    color: #5a6f82;
+  }
+
+  :host-context(body.dark-theme) {
+    .custom-select-btn {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--frame);
+      box-shadow: none;
+    }
+
+    .custom-select-btn:hover {
+      border-color: rgba(126, 208, 168, 0.4);
+    }
+
+    .custom-select-btn:focus {
+      border-color: var(--accent);
+    }
+
+    .custom-select-btn:disabled {
+      background: #0c1016;
+      color: var(--text-muted);
+    }
+  }
+}

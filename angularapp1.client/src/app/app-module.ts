@@ -6,30 +6,15 @@ import { BrowserModule } from '@angular/platform-browser';
 
 import { AppRoutingModule } from './app-routing-module';
 import { App } from './app';
-import { AdminComponent } from './admin/admin.component';
 import { HomeComponent } from './home/home.component';
-import { InventoryComponent } from './inventory/inventory.component';
-import { KeyDetailsComponent } from './key-details/key-details.component';
 import { LoginComponent } from './login/login.component';
-import { ScannerComponent } from './scanner/scanner.component';
 import { authInterceptor } from './interceptors/auth.interceptor';
 
+// Moduł startowy: App + ekrany z paczki startowej (logowanie, panel pracownika).
+// Pozostałe ekrany to komponenty standalone ładowane leniwie (app-routing-module.ts).
 @NgModule({
-  declarations: [
-    App,
-    HomeComponent,
-    ScannerComponent,
-    InventoryComponent,
-    KeyDetailsComponent,
-    LoginComponent,
-    AdminComponent,
-  ],
-  imports: [
-    BrowserModule,
-    CommonModule,
-    FormsModule,
-    AppRoutingModule,
-  ],
+  declarations: [App, HomeComponent, LoginComponent],
+  imports: [BrowserModule, CommonModule, FormsModule, AppRoutingModule],
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptors([authInterceptor])),

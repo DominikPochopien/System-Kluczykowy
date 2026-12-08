@@ -1,0 +1,58 @@
+@if (variant() === 'brand') {
+<div class="table-filters">
+  <div class="brand-filter" #filterRef>
+    <button type="button"
+            class="brand-filter__btn"
+            [class.brand-filter__btn--open]="open()"
+            [class.brand-filter__btn--filtered]="filtered()"
+            (click)="$event.stopPropagation(); toggle()">
+      <svg class="brand-filter__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 5h16l-6.2 7.4V19l-3.6 2v-8.6L4 5Z" />
+      </svg>
+      <span class="brand-filter__label">{{ buttonLabel() }}</span>
+      <svg class="brand-filter__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    @if (open()) {
+    <div class="settings-menu settings-menu--select brand-filter__menu dropdown-menu--fixed"
+         [style.top.px]="menuPos()?.top"
+         [style.right.px]="menuPos()?.right"
+         (click)="$event.stopPropagation()">
+      @for (option of options(); track option.value) {
+      <button type="button"
+              class="settings-menu__item"
+              [class.settings-menu__item--active]="option.value === value()"
+              (click)="select(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+    }
+  </div>
+</div>
+} @else {
+<div class="key-kind-filter" #filterRef>
+  <button type="button"
+          class="brand-filter__btn key-kind-filter__btn"
+          [class.brand-filter__btn--open]="open()"
+          [class.brand-filter__btn--filtered]="filtered()"
+          (click)="$event.stopPropagation(); toggle()">
+    <span class="brand-filter__label">{{ buttonLabel() }}</span>
+    <svg class="brand-filter__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+  </button>
+  @if (open()) {
+  <div class="settings-menu settings-menu--select brand-filter__menu key-kind-filter__menu dropdown-menu--fixed"
+       [style.top.px]="menuPos()?.top"
+       [style.right.px]="menuPos()?.right"
+       (click)="$event.stopPropagation()">
+    @for (option of options(); track option.value) {
+    <button type="button"
+            class="settings-menu__item"
+            [class.settings-menu__item--active]="option.value === value()"
+            (click)="select(option.value)">
+      {{ option.label }}
+    </button>
+    }
+  </div>
+  }
+</div>
+}

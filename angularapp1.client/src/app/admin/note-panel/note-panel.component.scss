@@ -1,0 +1,64 @@
+@use '../styles/buttons';
+@use '../styles/common';
+
+:host {
+  display: contents;
+}
+
+@include buttons.base;
+@include buttons.primary;
+@include buttons.ghost;
+@include common.alert;
+@include common.muted;
+@include common.card;
+@include common.form-actions;
+
+.note-panel__car {
+  margin: 0 0 0.85rem;
+}
+
+.note-panel__text {
+  width: 100%;
+  min-height: 220px;
+  box-sizing: border-box;
+  resize: none;
+  overflow: auto;
+  border: 1px solid rgba(11, 42, 74, 0.16);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #1a3352;
+}
+
+.note-panel__text:focus {
+  border-color: #1f7a3a;
+  outline: none;
+}
+
+.note-panel__text--readonly {
+  min-height: 220px;
+  background: #f7f9fb;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: auto;
+}
+
+.note-count {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+}
+
+:host-context(body.dark-theme) {
+  .note-panel__text {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border-color: var(--frame);
+  }
+
+  .note-panel__text:focus {
+    border-color: var(--accent);
+  }
+}

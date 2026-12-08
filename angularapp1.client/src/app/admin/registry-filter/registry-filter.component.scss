@@ -1,0 +1,164 @@
+@use '../styles/menu';
+
+// display: contents – host nie tworzy własnego pudełka w komórce nagłówka tabeli.
+:host {
+  display: contents;
+}
+
+.key-kind-filter {
+  position: relative;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.key-kind-filter__menu {
+  left: 0;
+  right: auto;
+}
+
+.table-filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.brand-filter {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.brand-filter__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 220px;
+  padding: 0.42rem 0.7rem 0.42rem 0.75rem;
+  border: 1px solid rgba(26, 51, 82, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: #1a3352;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.brand-filter__icon,
+.brand-filter__chevron {
+  flex-shrink: 0;
+  color: #6b7c8d;
+}
+
+.brand-filter__chevron {
+  transition: transform 0.2s ease;
+}
+
+.brand-filter__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-filter__btn--open,
+.brand-filter__btn--filtered {
+  border-color: #1f7a3a;
+  color: #1f7a3a;
+}
+
+.brand-filter__btn--open .brand-filter__icon,
+.brand-filter__btn--filtered .brand-filter__icon,
+.brand-filter__btn--open .brand-filter__chevron,
+.brand-filter__btn--filtered .brand-filter__chevron {
+  color: #1f7a3a;
+}
+
+.brand-filter__btn--open .brand-filter__chevron {
+  transform: rotate(180deg);
+}
+
+.brand-filter__menu {
+  right: 0;
+  left: auto;
+  min-width: 180px;
+  width: max-content;
+  max-width: 240px;
+}
+
+.settings-menu__item--active {
+  background: rgba(31, 122, 58, 0.1);
+  color: #1f7a3a;
+}
+
+@include menu.base;
+@include menu.select;
+
+/* Lista marek (filtr) - zawsze pokazuje dokładnie 5 pełnych pozycji,
+   a jeśli jest ich więcej, 6-ta jest widoczna "w połowie" jako sygnał,
+   że trzeba przewinąć. !important celowo - to jedyne miejsce w apce,
+   które musi wygrać z każdą inną regułą dotyczącą tej listy. */
+.brand-filter__menu.settings-menu--select {
+  --menu-item-height: 2.75rem;
+  max-height: calc(var(--menu-item-height) * 5.5) !important;
+  overflow-y: auto !important;
+}
+
+.brand-filter__menu .settings-menu__item {
+  box-sizing: border-box !important;
+  height: var(--menu-item-height, 2.75rem) !important;
+  min-height: var(--menu-item-height, 2.75rem) !important;
+  max-height: var(--menu-item-height, 2.75rem) !important;
+  padding: 0 1rem !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* Listy filtrów w nagłówku tabeli (marka, klucz/QR) renderujemy jako
+   position: fixed (pozycja liczona w TS z getBoundingClientRect) zamiast
+   position: absolute. Dzięki temu nie są przycinane przez .table-wrap,
+   który przy małej liczbie wierszy ma bardzo niski box i obcinał
+   rozwijaną listę. */
+.settings-menu.dropdown-menu--fixed {
+  position: fixed !important;
+  left: auto !important;
+  top: 0;
+  right: 0;
+}
+
+@include menu.dark;
+
+:host-context(body.dark-theme) {
+  .brand-filter__btn {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border-color: var(--frame);
+  }
+
+  .brand-filter__icon,
+  .brand-filter__chevron {
+    color: var(--text-muted);
+  }
+
+  .brand-filter__btn--open,
+  .brand-filter__btn--filtered {
+    border-color: var(--accent);
+    color: var(--accent-soft);
+  }
+
+  .brand-filter__btn--open .brand-filter__icon,
+  .brand-filter__btn--filtered .brand-filter__icon,
+  .brand-filter__btn--open .brand-filter__chevron,
+  .brand-filter__btn--filtered .brand-filter__chevron {
+    color: var(--accent-soft);
+  }
+}
+
+:host-context(body.dark-theme) {
+  .settings-menu__item--active {
+    background: rgba(61, 167, 118, 0.14);
+    color: var(--accent-soft);
+  }
+}

@@ -1,21 +1,38 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { AdminComponent } from './admin/admin.component';
 import { adminGuard, authGuard, employeeGuard, guestGuard } from './guards/auth.guard';
 import { HomeComponent } from './home/home.component';
-import { InventoryComponent } from './inventory/inventory.component';
-import { KeyDetailsComponent } from './key-details/key-details.component';
 import { LoginComponent } from './login/login.component';
-import { ScannerComponent } from './scanner/scanner.component';
 
+// Logowanie i panel pracownika są w paczce startowej (pierwszy ekran po wejściu).
+// Panel admina, inwentaryzacja, skaner i szczegóły klucza ładują się dopiero przy wejściu
+// na trasę (lazy loading) – razem z ciężkimi bibliotekami (qrcode, jszip, html5-qrcode).
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
-  { path: 'admin', component: AdminComponent, canActivate: [adminGuard] },
-  { path: 'inventory', component: InventoryComponent, canActivate: [adminGuard] },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./admin/admin.component').then((m) => m.AdminComponent),
+  },
+  {
+    path: 'inventory',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./inventory/inventory.component').then((m) => m.InventoryComponent),
+  },
   { path: 'panel', component: HomeComponent, canActivate: [employeeGuard] },
-  { path: 'scanner', component: ScannerComponent, canActivate: [authGuard] },
-  { path: 'key/:code', component: KeyDetailsComponent, canActivate: [authGuard] },
+  {
+    path: 'scanner',
+    canActivate: [authGuard],
+    loadComponent: () => import('./scanner/scanner.component').then((m) => m.ScannerComponent),
+  },
+  {
+    path: 'key/:code',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./key-details/key-details.component').then((m) => m.KeyDetailsComponent),
+  },
   { path: '**', redirectTo: 'login' },
 ];
 

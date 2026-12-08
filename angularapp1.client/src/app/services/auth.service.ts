@@ -2,11 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { AppUser, LoginRequest } from '../models/user.model';
+import { isTokenExpired } from './jwt';
 
 const SESSION_USER_KEY = 'klucz-zapas.currentUser';
 const PERSIST_USER_KEY = 'klucz-zapas.currentUser.persist';
 const REMEMBER_KEY = 'klucz-zapas.rememberMe';
 const SAVED_USERNAME_KEY = 'klucz-zapas.savedUsername';
+
+export const SESSION_EXPIRED_MESSAGE = 'Sesja wygasła – zaloguj się ponownie';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -14,6 +17,9 @@ export class AuthService {
 
   // Aktualnie zalogowany użytkownik (null = brak sesji).
   readonly currentUser = signal<AppUser | null>(this.readFromStorage());
+
+  // Komunikat dla ekranu logowania (np. po wygaśnięciu sesji); odczytywany raz.
+  private readonly loginNotice = signal('');
 
   constructor(private readonly http: HttpClient) {}
 
@@ -48,16 +54,36 @@ export class AuthService {
     return this.currentUser()?.token ?? null;
   }
 
+  // Zalogowany = jest token i jego czas ważności (exp) jeszcze nie minął.
   isAuthenticated(): boolean {
-    return !!this.getToken();
+    const token = this.getToken();
+    return !!token && !isTokenExpired(token);
+  }
+
+  // Zapisany token, którego czas ważności już minął.
+  hasExpiredSession(): boolean {
+    const token = this.getToken();
+    return !!token && isTokenExpired(token);
   }
 
   hasRole(role: 'Admin' | 'Pracownik'): boolean {
     const user = this.currentUser();
-    if (!user) {
+    if (!user || !this.isAuthenticated()) {
       return false;
     }
     return user.role === role || user.role === 'Admin';
+  }
+
+  // Wylogowanie z komunikatem „Sesja wygasła” na ekranie logowania.
+  expireSession(): void {
+    this.logout();
+    this.loginNotice.set(SESSION_EXPIRED_MESSAGE);
+  }
+
+  consumeLoginNotice(): string {
+    const notice = this.loginNotice();
+    this.loginNotice.set('');
+    return notice;
   }
 
   private persistUser(user: AppUser, rememberMe: boolean): void {

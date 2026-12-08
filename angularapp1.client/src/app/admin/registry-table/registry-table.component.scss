@@ -1,0 +1,485 @@
+@use '../styles/buttons';
+@use '../styles/common';
+@use '../styles/menu';
+@use '../styles/table';
+
+// display: contents – host nie tworzy własnego pudełka, układ jak przed podziałem panelu.
+:host {
+  display: contents;
+}
+
+@include buttons.base;
+@include buttons.take;
+@include buttons.secondary;
+@include buttons.return;
+@include buttons.found;
+@include common.muted;
+@include table.styles;
+
+.registry__table {
+  min-height: 12rem;
+}
+
+.registry__table::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.registry__table::-webkit-scrollbar-thumb {
+  background: rgba(26, 51, 82, 0.22);
+  border-radius: 999px;
+}
+
+.registry__table::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.actions-head-cell {
+  z-index: 5;
+  overflow: visible;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.key-kind-head-cell {
+  z-index: 5;
+  overflow: visible;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.plate {
+  font-family: inherit;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #1a3352;
+}
+
+.key-meta-cell {
+  vertical-align: middle;
+}
+
+.key-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  line-height: 1.25;
+}
+
+.key-meta__type {
+  color: #1a3352;
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.key-meta__qr {
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: #6b7c8d;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.actions-cell {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.row-actions .btn {
+  width: auto;
+  min-width: 0;
+  height: 2.05rem;
+  padding: 0 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+.note-preview {
+  width: 100%;
+  max-width: 11rem;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--frame);
+  border-radius: 14px;
+  padding: 0.55rem 0.75rem;
+  background: var(--btn-secondary-bg);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.note-preview--clickable {
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+  border-color: rgba(61, 167, 118, 0.35);
+  background: var(--bg-input);
+}
+
+.note-preview--clickable:hover {
+  border-color: rgba(11, 42, 74, 0.12);
+  background: #f7f9fb;
+  box-shadow: none;
+}
+
+.note-preview--empty {
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: 600;
+  background: var(--btn-secondary-bg);
+  border: 1px solid var(--frame);
+  border-style: solid;
+}
+
+.note-cell {
+  min-width: 10rem;
+  max-width: 16rem;
+}
+
+.note-wrap {
+  position: relative;
+  min-width: 12rem;
+  max-width: 14rem;
+}
+
+.note-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  width: min(22rem, 68vw);
+  padding: 0.9rem 1rem;
+  background: #fff;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 42, 74, 0.08);
+  box-shadow: 0 16px 36px rgba(26, 51, 82, 0.16);
+  color: #1a3352;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: none;
+}
+
+.note-wrap:hover .note-popover {
+  display: block;
+}
+
+:host-context(body.dark-theme) {
+  .row-menu__trigger.row-menu__trigger--open {
+    background: #2f9a68 !important;
+    border-color: #2f9a68 !important;
+    color: #0b1a12 !important;
+    opacity: 1 !important;
+    box-shadow:
+      0 0 0 3px rgba(126, 208, 168, 0.25),
+      0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .settings-menu__item--danger {
+    color: var(--accent-danger-soft);
+  }
+
+  .settings-menu__item--danger.settings-menu__item--danger:hover {
+    background: rgba(222, 92, 84, 0.16);
+    border-left-color: #e57c74;
+  }
+
+  .settings-menu__item--warn {
+    color: #f56e38;
+  }
+
+  .settings-menu__item--warn.settings-menu__item--warn:hover {
+    background: rgba(245, 110, 56, 0.16);
+    border-left-color: #f56e38;
+    color: #ff9466;
+  }
+}
+
+@include menu.base;
+
+.settings-menu__item--danger {
+  color: var(--accent-danger-soft, #b42318);
+}
+
+.settings-menu__item--danger.settings-menu__item--danger:hover {
+  background: rgba(222, 92, 84, 0.16);
+  border-left-color: #b42318;
+}
+
+.settings-menu__item--warn {
+  color: #c2540c;
+}
+
+.settings-menu__item--warn.settings-menu__item--warn:hover {
+  background: rgba(245, 110, 56, 0.16);
+  border-left-color: #f56e38;
+  color: #c2540c;
+}
+
+.row-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.row-actions .row-menu__trigger {
+  width: 2.05rem;
+  height: 2.05rem;
+  min-width: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px !important;
+}
+
+.row-menu__trigger--open {
+  background: #1565a8 !important;
+  border-color: #1565a8 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+  box-shadow:
+    0 0 0 3px rgba(21, 101, 168, 0.22),
+    0 6px 14px rgba(21, 101, 168, 0.3);
+}
+
+.row-menu__dropdown {
+  min-width: 210px;
+  right: 0;
+  left: auto;
+}
+
+// Menu akcji wiersza: position: fixed, żeby nie przycinał go przewijany kontener tabeli.
+.settings-menu.dropdown-menu--fixed {
+  position: fixed !important;
+  left: auto !important;
+  top: 0;
+  right: 0;
+}
+
+:host-context(body.dark-theme) {
+  .plate {
+    color: var(--text-main);
+  }
+
+  .note-preview {
+    background: var(--bg-input);
+    color: var(--text-main);
+    border-color: var(--frame);
+  }
+
+  .note-preview--clickable:hover {
+    background: var(--bg-input);
+    border-color: var(--frame);
+    box-shadow: none;
+  }
+
+  .note-preview--empty {
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .note-popover {
+    background: var(--bg-card);
+    color: var(--text-main);
+    border-color: var(--frame);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  }
+
+  .registry__table::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .key-meta__type {
+    color: var(--text-main);
+  }
+
+  .key-meta__qr {
+    color: #8fd4a4;
+    color: #7ed0a8;
+    color: var(--accent-soft);
+  }
+}
+
+@include menu.dark;
+
+.registry__table th:first-child,
+.registry__table td:first-child {
+  position: sticky;
+  left: 0;
+}
+
+.registry__table th:first-child {
+  z-index: 6;
+  background: #f3f6f9;
+}
+
+.registry__table td:first-child {
+  z-index: 1;
+  background: #fff;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.registry__table tbody tr.row--in-use td:first-child {
+  background: #fcefee;
+}
+
+.registry__table tbody tr.row--lost td:first-child {
+  background: #feeee7;
+}
+
+.registry__table tbody tr:not(.row--in-use):not(.row--lost):hover td:first-child {
+  background: #d4ece1;
+  box-shadow: inset 4px 0 0 0 #2f9a68;
+}
+
+.registry__table tbody tr.row--in-use:hover td:first-child {
+  background: #f5cecc;
+  box-shadow: inset 4px 0 0 0 #c23934;
+}
+
+.registry__table tbody tr.row--lost:hover td:first-child {
+  background: #fccebb;
+  box-shadow: inset 4px 0 0 0 #f56e38;
+}
+
+:host-context(body.dark-theme) .registry__table th:first-child {
+  background: #0c1016;
+}
+
+:host-context(body.dark-theme) .registry__table td:first-child {
+  background: var(--bg-card);
+}
+
+:host-context(body.dark-theme) .registry__table tbody tr.row--in-use td:first-child {
+  background: #2a1819;
+}
+
+:host-context(body.dark-theme) .registry__table tbody tr.row--lost td:first-child {
+  background: #2e2216;
+}
+
+:host-context(body.dark-theme) .registry__table tbody tr:hover td:first-child {
+  background: #18231e;
+}
+
+:host-context(body.dark-theme) .registry__table tbody tr.row--in-use:hover td:first-child {
+  background: #391c1d;
+}
+
+:host-context(body.dark-theme) .registry__table tbody tr.row--lost:hover td:first-child {
+  background: #3f2c17;
+}
+
+.car-name-cell {
+  white-space: normal !important;
+  vertical-align: middle;
+}
+
+.car-name-cell strong {
+  display: block;
+  max-width: 220px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.4;
+}
+/* --- STYLE DLA OSTRZEŻENIA PRZY USUWANIU AUTA ---
+   Komunikat renderujemy jako rozwijany pasek WEWNĄTRZ listy (nie jako
+   dymek wychodzący poza jej krawędzie), dzięki czemu przycisk "Usuń auto"
+   pozostaje zwykłym, płaskim elementem listy - tak jak reszta pozycji -
+   i nic nie jest ucinane przez zaokrąglone rogi kontenera. */
+.delete-action-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Przepuszczamy zdarzenia myszki przez zablokowany przycisk */
+.delete-action-wrap button:disabled {
+  pointer-events: none;
+}
+
+.delete-popover {
+  width: 100%;
+  box-sizing: border-box;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  padding: 0 1rem;
+  background: rgba(222, 92, 84, 0.08);
+  border-top: 1px solid rgba(222, 92, 84, 0.16);
+  color: #b42318;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  transition:
+    max-height 0.2s ease,
+    opacity 0.2s ease,
+    padding 0.2s ease;
+  pointer-events: none;
+}
+
+.delete-action-wrap:hover .delete-popover {
+  max-height: 6rem;
+  opacity: 1;
+  padding: 0.65rem 1rem;
+}
+
+:host-context(body.dark-theme) .delete-popover {
+  background: rgba(222, 92, 84, 0.14);
+  border-top-color: rgba(222, 92, 84, 0.28);
+  color: #e57c74;
+}
+/* --- MENU OTWIERANE DO GÓRY --- */
+.dropdown-menu--up {
+  /* Przesuwa menu o 100% jego własnej wysokości do góry */
+  transform: translateY(-100%);
+  animation: fadeInUpMenu 0.2s ease-out;
+}
+
+@keyframes fadeInUpMenu {
+  from {
+    opacity: 0;
+    /* Zaczyna animację odrobinę niżej */
+    transform: translateY(calc(-100% + 8px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+}

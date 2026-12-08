@@ -42,3 +42,14 @@ npm-debug.log*
 .idea/
 *.swp
 *~
+
+## Buildy publikacji / pliki tymczasowe
+# Uwaga: nie "publish*/" – na Windowsie Git ignoruje wielkość liter
+# i taki wzorzec złapałby też Properties/PublishProfiles/
+publish/
+publish-*/
+*.bak
+desktop.ini
+
+## Lokalne nadpisania konfiguracji (mogą zawierać sekrety)
+appsettings.*.local.json

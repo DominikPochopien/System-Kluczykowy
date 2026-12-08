@@ -1,0 +1,11 @@
+# Normalizacja końców linii: w repo zawsze LF, na dysku zgodnie z systemem
+* text=auto
+
+# Skrypty wsadowe Windows muszą mieć CRLF
+*.bat text eol=crlf
+
+# Pliki binarne – bez konwersji i bez diffów tekstowych
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary

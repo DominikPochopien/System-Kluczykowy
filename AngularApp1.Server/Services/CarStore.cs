@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AngularApp1.Server.Data;
 using AngularApp1.Server.Models;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,11 @@ namespace AngularApp1.Server.Services;
 // Operacje na rejestrze kluczy (zabranie, zwrot, CRUD, historia).
 public class CarStore
 {
+    // Format nazwy kluczyka: K-O-01 (oryginał) / K-Z-01 (zapas), wielkość liter bez znaczenia.
+    private static readonly Regex KeyNumberFormat = new(@"^K-[OZ]-\d{2,}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Format kodu QR: 3–50 znaków, litery, cyfry i myślniki.
+    private static readonly Regex QrCodeFormat = new(@"^[A-Za-z0-9-]{3,50}$", RegexOptions.Compiled);
+
     private readonly AppDbContext _db;
     private readonly UserStore _users;
     private readonly ILogger<CarStore> _logger;
@@ -237,7 +243,17 @@ public class CarStore
             return (null, payload.error);
         }
 
-        if (PlateKindExists(payload.data!.Registration, payload.data.KeyNumber))
+        if (!KeyNumberFormat.IsMatch(payload.data!.KeyNumber))
+        {
+            return (null, "Nieprawidłowa nazwa kluczyka. Wymagany format: K-O-01 (oryginał) lub K-Z-01 (zapas).");
+        }
+
+        if (!QrCodeFormat.IsMatch(payload.data.QrCode))
+        {
+            return (null, "Nieprawidłowy kod QR. Dozwolone 3–50 znaków: litery, cyfry i myślnik.");
+        }
+
+        if (PlateKindExists(payload.data.Registration, payload.data.KeyNumber))
         {
             var kind = GetKeyKind(payload.data.KeyNumber);
             return (null, kind == "Z"
@@ -285,7 +301,13 @@ public class CarStore
         }
 
         var keyNumber = string.IsNullOrWhiteSpace(request.KeyNumber) ? car.KeyNumber : request.KeyNumber.Trim();
-        var qrCode = string.IsNullOrWhiteSpace(request.QrCode) ? car.QrCode : request.QrCode.Trim();
+        // Kod QR raz nadany nie zmienia się automatycznie – zmiana tablic NIE zmienia QR
+        // (naklejki zostają ważne). Nowy kod przyjmujemy tylko, gdy przyszedł jawnie,
+        // jest niepusty i różni się od obecnego; unikalność sprawdzamy niżej.
+        var requestedQr = request.QrCode?.Trim();
+        var qrChanged = !string.IsNullOrEmpty(requestedQr) &&
+            !string.Equals(requestedQr, car.QrCode, StringComparison.OrdinalIgnoreCase);
+        var qrCode = qrChanged ? requestedQr! : car.QrCode;
         var brand = string.IsNullOrWhiteSpace(request.Brand) ? car.Brand : request.Brand.Trim();
         var model = string.IsNullOrWhiteSpace(request.Model) ? car.Model : request.Model.Trim();
         if (string.IsNullOrWhiteSpace(model))
@@ -312,7 +334,7 @@ public class CarStore
             return (null, "Ta nazwa kluczyka jest już używana.");
         }
 
-        if (QrExists(qrCode, id))
+        if (qrChanged && QrExists(qrCode, id))
         {
             return (null, "Ten kod QR jest już przypisany do innego kluczyka.");
         }
@@ -320,7 +342,10 @@ public class CarStore
         car.Brand = brand;
         car.Model = model;
         car.KeyNumber = keyNumber;
-        car.QrCode = qrCode;
+        if (qrChanged)
+        {
+            car.QrCode = qrCode;
+        }
 
         foreach (var member in group)
         {

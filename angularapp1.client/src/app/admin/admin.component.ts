@@ -1064,11 +1064,8 @@ export class AdminComponent implements OnInit, OnDestroy {
         model: selected?.model?.trim() || this.form.model.trim() || '-',
         registration: this.form.registration.trim(),
         keyNumber: selected?.keyNumber?.trim() || '',
-        qrCode: this.qrCodeForCar(
-          selected?.keyNumber ?? '',
-          this.form.registration.trim(),
-          selected?.qrCode,
-        ),
+        // Zmiana tablic nie zmienia kodu QR – wysyłamy obecny kod bez zmian.
+        qrCode: selected?.qrCode ?? '',
       };
 
       this.saving.set(true);
@@ -1572,25 +1569,12 @@ export class AdminComponent implements OnInit, OnDestroy {
     return { keyNumber, qrCode };
   }
 
-  private qrCodeForCar(keyNumber: string, registration: string, existingQr?: string | null): string {
-    const slot =
-      this.parseQrSlot(existingQr ?? '') ??
-      this.parseKeySlot(keyNumber) ??
-      1;
-    return this.buildQrCode(slot, registration);
-  }
-
   // Format QR: slot (01–99 / 100+) + 2 ostatnie litery lub cyfry z rejestracji.
   private buildQrCode(slot: number, registration: string): string {
     const xxx = slot >= 100 ? String(slot) : String(slot).padStart(2, '0');
     const chars = (registration || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const yy = chars.length >= 2 ? chars.slice(-2) : chars.padStart(2, '0');
     return `${xxx}${yy}`;
-  }
-
-  private parseKeySlot(keyNumber: string): number | null {
-    const match = keyNumber?.trim().match(/^K-[OZ]-(\d+)$/i);
-    return match ? Number(match[1]) : null;
   }
 
   private parseQrSlot(qrCode: string): number | null {

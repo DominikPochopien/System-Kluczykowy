@@ -53,3 +53,6 @@ desktop.ini
 
 ## Lokalne nadpisania konfiguracji (mogą zawierać sekrety)
 appsettings.*.local.json
+
+# Lokalne ustawienia Claude Code
+.claude/settings.local.json

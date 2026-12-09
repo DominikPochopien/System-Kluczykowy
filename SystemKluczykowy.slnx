@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="system-kluczykowy-web/system-kluczykowy-web.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="SystemKluczykowy.Api.Tests/SystemKluczykowy.Api.Tests.csproj" />
+  <Project Path="SystemKluczykowy.Api/SystemKluczykowy.Api.csproj" />
+</Solution>

@@ -1,0 +1,116 @@
+<section class="form-card form-card--qr">
+  <div class="form-card__head">
+    <h2>Generuj kod QR</h2>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="close()">Zamknij</button>
+  </div>
+
+  <p class="muted qr-target">Kody QR prowadzą pod adres: <strong>{{ baseUrl() || 'ustalanie…' }}</strong></p>
+
+  @if (baseUrlIsLocal()) {
+  <div class="alert">
+    Kody QR prowadzą pod „localhost” – telefon go nie otworzy. Połącz komputer z siecią Wi-Fi
+    i odśwież stronę albo ustaw stały adres w konfiguracji serwera (App:PublicBaseUrl).
+  </div>
+  }
+
+  @if (qrError()) {
+  <div class="alert">{{ qrError() }}</div>
+  }
+
+  <div class="qr-fields">
+    <div class="custom-select-wrap" #qrDropdownRef>
+      <span class="custom-label">Auto</span>
+      <div class="custom-select-dropdown">
+        <div class="car-search">
+          <input type="text"
+                 class="car-search__input"
+                 [value]="qrQuery()"
+                 (input)="onQrQueryInput(($any($event.target)).value)"
+                 (focus)="onQrQueryFocus()"
+                 (keydown.enter)="onQrQueryEnter()"
+                 placeholder="Wpisz tablice, markę lub model..."
+                 autocomplete="off" />
+          <button type="button"
+                  class="car-search__toggle"
+                  [class.car-search__toggle--open]="qrDropdownOpen()"
+                  (click)="$event.stopPropagation(); qrDropdownOpen.set(!qrDropdownOpen())"
+                  aria-label="Pokaż listę aut">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+        </div>
+
+        @if (qrDropdownOpen()) {
+        <div class="settings-menu settings-menu--select">
+          <button type="button" class="settings-menu__item" (click)="onQrVehicleSelect(null); qrDropdownOpen.set(false)">Wyczyść wybór</button>
+          @for (vehicle of filteredQrVehicles(); track vehicle.key) {
+          <button type="button" class="settings-menu__item" (click)="onQrVehicleSelect(vehicle.key); qrDropdownOpen.set(false)">
+            {{ vehicle.brand }} {{ vehicle.model }} - {{ vehicle.registration || 'brak tablic' }}
+          </button>
+          } @empty {
+          <div class="settings-menu__item settings-menu__item--empty">Brak pasujących aut</div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+
+    <div class="custom-select-wrap" #qrKeyDropdownRef>
+      <span class="custom-label">Wybór klucza</span>
+      <div class="custom-select-dropdown">
+        <button type="button"
+                class="custom-select-btn"
+                [class.custom-select-btn--active]="qrKeyDropdownOpen()"
+                [disabled]="!qrVehicleKey()"
+                (click)="qrKeyDropdownOpen.set(!qrKeyDropdownOpen())">
+          <span class="custom-select-btn__text" [class.qr-key-select__value]="!!qrVehicleKey()">{{ qrKeySelectLabel() }}</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+
+        @if (qrKeyDropdownOpen()) {
+        <div class="settings-menu settings-menu--select">
+          <button type="button"
+                  class="settings-menu__item qr-key-select__option"
+                  [disabled]="!qrHasKeyKind('O')"
+                  (click)="onQrKeyKindSelect('O'); qrKeyDropdownOpen.set(false)">
+            Klucz oryginalny
+          </button>
+          <button type="button"
+                  class="settings-menu__item qr-key-select__option"
+                  [disabled]="!qrHasKeyKind('Z')"
+                  (click)="onQrKeyKindSelect('Z'); qrKeyDropdownOpen.set(false)">
+            Klucz zapasowy
+          </button>
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="qr-preview">
+    @if (qrDataUrl()) {
+    <img class="qr-preview__label" [src]="qrDataUrl()" alt="Etykieta kodu QR" />
+    } @else {
+    <div class="qr-preview__box">podgląd etykiety QR</div>
+    }
+    <p class="muted">
+      @if (qrDataUrl()) {
+      Etykieta gotowa do pobrania - kod i dane auta są już na obrazku.
+      } @else {
+      Wybierz auto i klucz, potem kliknij Generuj.
+      }
+    </p>
+  </div>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn--qr" [disabled]="!qrCanGenerate() || qrGenerating() || qrBulkGenerating()" (click)="generateQr()">
+      @if (qrGenerating()) { Generowanie… } @else { Generuj }
+    </button>
+    <button type="button" class="btn btn--bulk-qr" [disabled]="qrGenerating() || qrBulkGenerating() || rows().length === 0" (click)="generateAllQrZip()">
+      @if (qrBulkGenerating()) { Generowanie ZIP… } @else { Generuj do wszystkich aut }
+    </button>
+    @if (qrDataUrl()) {
+    <button type="button" class="btn btn--primary" [disabled]="qrBulkGenerating()" (click)="downloadQr()">Pobierz</button>
+    }
+    <button type="button" class="btn btn--ghost" (click)="close()" [disabled]="qrBulkGenerating()">Anuluj</button>
+  </div>
+</section>

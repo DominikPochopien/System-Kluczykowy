@@ -4,6 +4,26 @@
 > Gotowe polecenia dla AI (Claude Code) do każdego etapu są w pliku [`PROMPTY_NAPRAWY.md`](PROMPTY_NAPRAWY.md).
 > Numery w nawiasach, np. **(P1)**, odsyłają do listy problemów z przeglądu kodu.
 
+## Status (2026-12-09) – wersja 1.0.0
+
+| Etap | Stan |
+|---|---|
+| 0 – porządek w repo | ✅ zrobione |
+| 1 – sekrety i bezpieczeństwo API | ✅ zrobione |
+| 2 – stabilne kody QR | ✅ zrobione |
+| 3 – logika operacji na kluczach | ✅ zrobione |
+| 4 – użytkownicy w bazie + czyste migracje | ✅ zrobione |
+| 5 – frontend | ✅ zrobione |
+| 6 – testy i CI | ✅ zrobione |
+| 7 – Supabase | ✅ zrobione – baza założona **od zera** (bez przenoszenia danych z lokalnej bazy) |
+| 7b – `.bat` / `.exe` | ✅ zrobione |
+| 8 – Docker + hosting | ⏳ do zrobienia (krok nauki) |
+| 9 – dokumentacja | ✅ zrobione (README, `STRUKTURA_PROJEKTU.md`, `CHANGELOG.md`, porządek w repo) |
+| 9b – zmiana nazw | ✅ zrobione: `SystemKluczykowy.Api`, `SystemKluczykowy.Api.Tests`, `system-kluczykowy-web`, `SystemKluczykowy.slnx` |
+| 10 – ulepszenia | ⏳ opcjonalnie (panel kont, SignalR, model Vehicle/Key) |
+
+Historia zmian: [`CHANGELOG.md`](../CHANGELOG.md). Ścieżki w tym dokumencie odpowiadają już nowym nazwom projektów; opisy etapów zostały w formie planu (stan „przed”).
+
 ---
 
 ## Spis treści
@@ -44,7 +64,7 @@ Do tego kilka błędów logiki (dwie osoby mogą „zabrać” ten sam klucz jed
 | Zwrot cudzego klucza | *Założenie:* zostaje dozwolony, tak jak teraz (np. ktoś odnosi klucz za kolegę). | Historia zapisuje, kto faktycznie oddał. Jeśli chcesz to zablokować – jedna linijka w `CarStore.Return`. |
 | Baza danych | **Supabase** (zarządzany PostgreSQL w chmurze, region UE). | Zmienia się tylko connection string + konfiguracja; EF Core i Npgsql zostają. |
 | Backend | Zostaje **ASP.NET Core**. | Patrz rozdział 3. |
-| **Uruchamianie (teraz)** | Jedno kliknięcie: `URUCHOM-DEV.bat` do programowania, `AngularApp1.Server.exe` (z `dotnet publish`) do pokazywania i używania. | Etap 7b. Działa, gdy Twój komputer jest włączony. |
+| **Uruchamianie (teraz)** | Jedno kliknięcie: `URUCHOM-DEV.bat` do programowania, `SystemKluczykowy.Api.exe` (z `dotnet publish`) do pokazywania i używania. | Etap 7b. Działa, gdy Twój komputer jest włączony. |
 | **Docker + hosting (później)** | Krok nauki po ustabilizowaniu aplikacji – Dockerfile, Render, link do wersji online w README (portfolio). | Etap 8, opcjonalny na teraz. |
 | Kody QR | Kod QR nadawany **raz** przy tworzeniu klucza i **nigdy nie zmieniany automatycznie**. | Zmiana tablic nie zmienia kodu QR. Naklejki zostają ważne. |
 | Konta | Użytkownicy w tabeli `users`, hasła hashowane (PBKDF2). | Koniec haseł w kodzie i README. |
@@ -81,7 +101,7 @@ Przeniesienie bazy do Supabase sprawi, że **nie musisz mieć PostgreSQL na swoi
         │  https://localhost:5001  albo  https://<IP-komputera>:5001
         ▼
  ┌──────────────────────────────────┐
- │  AngularApp1.Server.exe          │  ← Twój komputer, uruchamiany dwuklikiem
+ │  SystemKluczykowy.Api.exe          │  ← Twój komputer, uruchamiany dwuklikiem
  │  (API + Angular w wwwroot)       │
  └──────────────────────────────────┘
         │  internet, SSL
@@ -107,7 +127,7 @@ Przeniesienie bazy do Supabase sprawi, że **nie musisz mieć PostgreSQL na swoi
 | Środowisko | Baza | Backend | Kto uruchamia |
 |---|---|---|---|
 | **dev** (Twój komputer) | Supabase – projekt `kluczyki-dev` | `URUCHOM-DEV.bat` (`dotnet run` + `npm start`) | Ty, tylko gdy programujesz |
-| **prod – teraz** | Supabase – projekt `kluczyki-prod` | `AngularApp1.Server.exe` na Twoim komputerze | Ty, dwuklikiem |
+| **prod – teraz** | Supabase – projekt `kluczyki-prod` | `SystemKluczykowy.Api.exe` na Twoim komputerze | Ty, dwuklikiem |
 | **prod – później** | Supabase – projekt `kluczyki-prod` | Docker na Renderze / serwer firmy, 24/7 | Nikt – działa sam |
 
 Free plan Supabase pozwala na 2 aktywne projekty, więc dev i prod mieszczą się za darmo. Lokalny PostgreSQL i pgAdmin przestają być potrzebne.
@@ -156,7 +176,7 @@ Każdy etap = osobny commit (albo kilka) na gałęzi `naprawa`, po każdym: buil
 2. Gałąź robocza: `git checkout -b naprawa`.
 3. Ustawienie autora commitów: `git config user.name "Dominik Pochopień"` (dziś commity są jako „user”).
 4. Usunięcie z repo (z `git rm`):
-   - `AngularApp1.Server/publish-test/` (84 pliki, stary build z sekretami),
+   - `SystemKluczykowy.Api/publish-test/` (84 pliki, stary build z sekretami),
    - `backend/` i `src/` (puste pliki i szablon .NET 8),
    - `Properties/PublishProfiles/FolderProfile.pubxml.bak`, `docs/screenshots/desktop.ini`,
    - pusty `package-lock.json` w katalogu głównym.
@@ -195,7 +215,7 @@ Każdy etap = osobny commit (albo kilka) na gałęzi `naprawa`, po każdym: buil
 
 **Sekrety – jak to działa:**
 ```bash
-# raz, w folderze AngularApp1.Server
+# raz, w folderze SystemKluczykowy.Api
 dotnet user-secrets init
 dotnet user-secrets set "Authentication:JwtKey" "<losowe 64 znaki>"
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=...;Password=..."
@@ -389,13 +409,13 @@ Lokalna baza z pgAdmin zostaje jako źródło danych do przeniesienia (rozdział
 | Tryb | Plik | Kiedy | Co robi |
 |---|---|---|---|
 | **Programowanie** | `URUCHOM-DEV.bat` | gdy zmieniasz kod | otwiera dwa okna: `dotnet run` (API) i `npm start` (Angular z automatycznym odświeżaniem); otwiera przeglądarkę |
-| **Gotowa aplikacja** | `ZBUDUJ-EXE.bat` → `publish\AngularApp1.Server.exe` | pokaz, codzienne używanie | jeden proces, jeden adres, frontend w środku; na komputerze nie musi być .NET ani Node |
+| **Gotowa aplikacja** | `ZBUDUJ-EXE.bat` → `publish\SystemKluczykowy.Api.exe` | pokaz, codzienne używanie | jeden proces, jeden adres, frontend w środku; na komputerze nie musi być .NET ani Node |
 
 **`URUCHOM-DEV.bat` – szkic** (zastępuje `1-URUCHOM-API.bat` i `2-URUCHOM-FRONT.bat`):
 ```bat
 @echo off
-start "API" cmd /k "cd /d %~dp0AngularApp1.Server && dotnet run --launch-profile api"
-start "Frontend" cmd /k "cd /d %~dp0angularapp1.client && npm start"
+start "API" cmd /k "cd /d %~dp0SystemKluczykowy.Api && dotnet run --launch-profile api"
+start "Frontend" cmd /k "cd /d %~dp0system-kluczykowy-web && npm start"
 timeout /t 20 >nul
 start https://localhost:4200
 ```
@@ -404,10 +424,10 @@ start https://localhost:4200
 ```bat
 @echo off
 cd /d "%~dp0"
-dotnet publish AngularApp1.Server -c Release -r win-x64 --self-contained -o publish
+dotnet publish SystemKluczykowy.Api -c Release -r win-x64 --self-contained -o publish
 ```
 - `--self-contained` = w folderze jest całe środowisko .NET, więc `.exe` działa na komputerze bez zainstalowanego .NET.
-- Trzeba sprawdzić, czy `dotnet publish` sam buduje Angulara przez `angularapp1.client.esproj`. Jeśli nie – skrypt robi `npm ci` + `npm run build` i kopiuje `dist/.../browser` do `publish\wwwroot`.
+- Trzeba sprawdzić, czy `dotnet publish` sam buduje Angulara przez `system-kluczykowy-web.esproj`. Jeśli nie – skrypt robi `npm ci` + `npm run build` i kopiuje `dist/.../browser` do `publish\wwwroot`.
 
 **Konfiguracja `.exe` – ważne:**
 - `.exe` uruchamia się w trybie **Production**, a **user-secrets działają tylko w Development**. Dlatego obok `.exe` leży lokalny plik `publish\appsettings.Production.json` z connection stringiem do `kluczyki-prod` i kluczem JWT.
@@ -439,7 +459,7 @@ Robisz go, gdy etapy 0–7b działają. Czego się nauczysz: Dockerfile (budowan
 - README: nowa instrukcja uruchomienia (dev z Supabase), wdrożenie, zmienne środowiskowe, bez haseł.
 - `STRUKTURA_PROJEKTU.md`: poprawny link do repo, aktualne opisy plików.
 - Prawdziwy `CHANGELOG.md` (zamiast szablonów VS).
-- *Opcjonalnie, na końcu:* zmiana nazw `AngularApp1.Server` → `SystemKluczykowy.Api`, `angularapp1.client` → `system-kluczykowy-web`. Dotyka wielu plików – robić jako osobny commit, gdy wszystko inne działa.
+- *Opcjonalnie, na końcu (etap 9b – ✅ zrobione):* zmiana nazw dawnych projektów `AngularApp1.Server` → `SystemKluczykowy.Api`, `angularapp1.client` → `system-kluczykowy-web`. Dotyka wielu plików – robione jako osobny commit, gdy wszystko inne działało.
 
 ### Etap 10 (opcjonalny) – Ulepszenia
 
@@ -494,12 +514,14 @@ Ustaw go jako **user-secret** (dev) i **zmienną środowiskową** `ConnectionStr
 
 ### 6.4 Utworzenie schematu
 ```bash
-cd AngularApp1.Server
+cd SystemKluczykowy.Api
 dotnet ef database update      # na bazie dev (connection string z user-secrets)
 ```
 Albo po prostu start aplikacji – `Migrate()` wykona migrację. Potem kroki z 6.2.
 
 ### 6.5 Przeniesienie danych z lokalnej bazy
+
+> **Decyzja (etap 7):** baza w Supabase została założona **od zera** – dane z lokalnej bazy nie były przenoszone, a skrypty eksportu/importu usunięto w etapie 9 (zostały w historii Gita, commit `29ff80c`). Poniższy opis zostaje jako instrukcja na wypadek migracji danych w przyszłości.
 
 Tylko dane (schemat tworzy migracja). Przykład z `psql` (instaluje się razem z PostgreSQL/pgAdmin):
 
@@ -547,26 +569,26 @@ Free plan **nie ma automatycznych backupów**. Minimum: cotygodniowy `pg_dump` b
 # 1) Build Angulara
 FROM node:22 AS client
 WORKDIR /client
-COPY angularapp1.client/package*.json ./
+COPY system-kluczykowy-web/package*.json ./
 RUN npm ci
-COPY angularapp1.client/ ./
+COPY system-kluczykowy-web/ ./
 RUN npm run build
 
 # 2) Build i publish .NET
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY AngularApp1.Server/ AngularApp1.Server/
-RUN dotnet publish AngularApp1.Server/AngularApp1.Server.csproj -c Release -o /app -p:SkipSpaBuild=true
-COPY --from=client /client/dist/angularapp1.client/browser/ /app/wwwroot/
+COPY SystemKluczykowy.Api/ SystemKluczykowy.Api/
+RUN dotnet publish SystemKluczykowy.Api/SystemKluczykowy.Api.csproj -c Release -o /app -p:SkipSpaBuild=true
+COPY --from=client /client/dist/system-kluczykowy-web/browser/ /app/wwwroot/
 
 # 3) Obraz uruchomieniowy
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-ENTRYPOINT ["dotnet", "AngularApp1.Server.dll"]
+ENTRYPOINT ["dotnet", "SystemKluczykowy.Api.dll"]
 ```
 
-`ProjectReference` do `angularapp1.client.esproj` w `.csproj` trzeba uwarunkować (`Condition="'$(SkipSpaBuild)' != 'true'"`), żeby `dotnet publish` w kontenerze nie próbował budować frontendu przez SDK JavaScript. Visual Studio dalej będzie działać jak teraz.
+`ProjectReference` do `system-kluczykowy-web.esproj` w `.csproj` trzeba uwarunkować (`Condition="'$(SkipSpaBuild)' != 'true'"`), żeby `dotnet publish` w kontenerze nie próbował budować frontendu przez SDK JavaScript. Visual Studio dalej będzie działać jak teraz.
 
 ### 7.3 Konfiguracja na Renderze
 1. New → **Web Service** → repozytorium z GitHuba → **Docker**.

@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Stop'
 
 $Root   = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$Server = Join-Path $Root 'AngularApp1.Server'
+$Server = Join-Path $Root 'SystemKluczykowy.Api'
 $SecretKey = 'ConnectionStrings:DefaultConnection'
 
 function Read-PlainSecret([string] $prompt) {

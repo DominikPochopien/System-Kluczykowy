@@ -2,15 +2,15 @@
 
 Repo: https://github.com/Michuuu18/klucz_zapas
 
-Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
-- **`AngularApp1.Server/`** — backend (ASP.NET Core / C# / PostgreSQL)
-- **`angularapp1.client/`** — frontend (Angular / TypeScript / SCSS)
+Projekt to solucja **SystemKluczykowy.slnx** złożona z dwóch aktywnych projektów:
+- **`SystemKluczykowy.Api/`** — backend (ASP.NET Core / C# / PostgreSQL)
+- **`system-kluczykowy-web/`** — frontend (Angular / TypeScript / SCSS)
 
-> ⚠️ W repo są też foldery `backend/` i `src/` w katalogu głównym — to pozostałości po wcześniejszym podejściu i **nie są** częścią aktywnej solucji (nie ma ich w `AngularApp1.slnx`). Można je zignorować przy edycji.
+> ⚠️ W repo są też foldery `backend/` i `src/` w katalogu głównym — to pozostałości po wcześniejszym podejściu i **nie są** częścią aktywnej solucji (nie ma ich w `SystemKluczykowy.slnx`). Można je zignorować przy edycji.
 
 ---
 
-## 🖥️ Backend — `AngularApp1.Server/`
+## 🖥️ Backend — `SystemKluczykowy.Api/`
 
 | Ścieżka | Co tam jest |
 |---|---|
@@ -33,7 +33,7 @@ Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
 
 ---
 
-## 🌐 Frontend — `angularapp1.client/src/app/`
+## 🌐 Frontend — `system-kluczykowy-web/src/app/`
 
 | Ścieżka | Co tam jest |
 |---|---|
@@ -63,14 +63,14 @@ Projekt to solucja **AngularApp1.slnx** złożona z dwóch aktywnych projektów:
 
 | Chcę zmienić... | Otwórz plik(i) |
 |---|---|
-| Coś w panelu admina (przyciski, menu, tabelę) | `angularapp1.client/src/app/admin/admin.component.*` |
-| Logikę zabierania/zwracania/gubienia kluczy (frontend) | `angularapp1.client/src/app/services/car.service.ts` |
-| Logikę zabierania/zwracania/gubienia kluczy (backend) | `AngularApp1.Server/Controllers/CarsController.cs` |
-| Wygląd ekranu skanera dla pracownika | `angularapp1.client/src/app/scanner/` |
-| Ekran logowania | `angularapp1.client/src/app/login/` |
-| Uprawnienia / role | `AngularApp1.Server/Authorization/`, `guards/auth.guard.ts` |
-| Strukturę bazy danych | `AngularApp1.Server/Models/`, potem migracja w `Migrations/` |
-| Connection string do bazy | `AngularApp1.Server/appsettings.Development.json` |
+| Coś w panelu admina (przyciski, menu, tabelę) | `system-kluczykowy-web/src/app/admin/admin.component.*` |
+| Logikę zabierania/zwracania/gubienia kluczy (frontend) | `system-kluczykowy-web/src/app/services/car.service.ts` |
+| Logikę zabierania/zwracania/gubienia kluczy (backend) | `SystemKluczykowy.Api/Controllers/CarsController.cs` |
+| Wygląd ekranu skanera dla pracownika | `system-kluczykowy-web/src/app/scanner/` |
+| Ekran logowania | `system-kluczykowy-web/src/app/login/` |
+| Uprawnienia / role | `SystemKluczykowy.Api/Authorization/`, `guards/auth.guard.ts` |
+| Strukturę bazy danych | `SystemKluczykowy.Api/Models/`, potem migracja w `Migrations/` |
+| Connection string do bazy | `SystemKluczykowy.Api/appsettings.Development.json` |
 
 ---
 

@@ -27,14 +27,14 @@ Gotowe polecenia dla AI (Claude Code w folderze projektu albo czat z dostępem d
 
 ```text
 Pracujesz w repozytorium „System Kluczykowy” (ASP.NET Core 10 + EF Core/Npgsql + Angular 21, autoryzacja JWT).
-Struktura: backend w AngularApp1.Server/, frontend w angularapp1.client/. Plan naprawy jest w docs/PLAN_NAPRAWY.md – przeczytaj go najpierw, zwłaszcza rozdziały 2 (decyzje) i 4 (kolejność etapów).
+Struktura: backend w SystemKluczykowy.Api/, frontend w system-kluczykowy-web/. Plan naprawy jest w docs/PLAN_NAPRAWY.md – przeczytaj go najpierw, zwłaszcza rozdziały 2 (decyzje) i 4 (kolejność etapów).
 
 Zasady pracy:
 - Pracuj na gałęzi `naprawa`. Jeśli jej nie ma, utwórz ją od main.
 - Rób TYLKO etap, o który proszę. Jeśli zauważysz problem z innego etapu, zapisz go w podsumowaniu, ale go nie naprawiaj.
 - Zanim zmienisz plik, przeczytaj go. Nie zgaduj – sprawdzaj w kodzie.
 - Nie zapisuj sekretów (haseł, kluczy JWT, connection stringów) w żadnym pliku w repo.
-- Po zmianach uruchom: `dotnet build` w AngularApp1.Server oraz `npm run build` w angularapp1.client (jeśli etap dotyczy frontendu). Jeśli coś nie przechodzi – napraw albo opisz dlaczego.
+- Po zmianach uruchom: `dotnet build` w SystemKluczykowy.Api oraz `npm run build` w system-kluczykowy-web (jeśli etap dotyczy frontendu). Jeśli coś nie przechodzi – napraw albo opisz dlaczego.
 - Komentarze i komunikaty dla użytkownika po polsku, nazwy w kodzie po angielsku.
 - Na koniec pokaż: listę zmienionych plików, krótki opis każdej zmiany, wynik buildów, scenariusze do ręcznego sprawdzenia. Przygotuj commit z opisem po polsku, ale NIE pushuj bez mojej zgody.
 ```
@@ -47,8 +47,8 @@ Zasady pracy:
 Etap 0 z docs/PLAN_NAPRAWY.md (rozdział 5, „Etap 0”).
 
 1. Upewnij się, że jesteśmy na gałęzi `naprawa`.
-2. Usuń z repozytorium (git rm -r): AngularApp1.Server/publish-test/, backend/, src/, AngularApp1.Server/Properties/PublishProfiles/FolderProfile.pubxml.bak, docs/screenshots/desktop.ini, pusty package-lock.json w katalogu głównym (sprawdź, że ma `"packages": {}`).
-   Przed usunięciem backend/ i src/ potwierdź grepem, że nic w AngularApp1.Server ani angularapp1.client się do nich nie odwołuje.
+2. Usuń z repozytorium (git rm -r): SystemKluczykowy.Api/publish-test/, backend/, src/, SystemKluczykowy.Api/Properties/PublishProfiles/FolderProfile.pubxml.bak, docs/screenshots/desktop.ini, pusty package-lock.json w katalogu głównym (sprawdź, że ma `"packages": {}`).
+   Przed usunięciem backend/ i src/ potwierdź grepem, że nic w SystemKluczykowy.Api ani system-kluczykowy-web się do nich nie odwołuje.
 3. Dodaj .gitattributes: `* text=auto`, `*.bat text eol=crlf`, binaria (png, ico, jpg) jako binary. Wykonaj `git add --renormalize .` i pokaż, ile plików to dotknęło.
 4. Uzupełnij .gitignore o: publish*/, *.bak, desktop.ini, appsettings.*.local.json.
 5. Sprawdź, czy `dotnet build` i `npm run build -- --configuration development` dalej przechodzą.
@@ -65,7 +65,7 @@ Nie zmieniaj żadnego kodu C# ani TypeScript w tym etapie.
 Etap 1 z docs/PLAN_NAPRAWY.md.
 
 1. Sekrety:
-   - W AngularApp1.Server/appsettings.json, appsettings.Development.json i appsettings.Production.json ustaw puste wartości dla Authentication:JwtKey i ConnectionStrings:DefaultConnection (zostaw strukturę, żeby było widać, jakie klucze istnieją).
+   - W SystemKluczykowy.Api/appsettings.json, appsettings.Development.json i appsettings.Production.json ustaw puste wartości dla Authentication:JwtKey i ConnectionStrings:DefaultConnection (zostaw strukturę, żeby było widać, jakie klucze istnieją).
    - Dodaj UserSecretsId do .csproj (dotnet user-secrets init).
    - Dodaj appsettings.Example.json z opisem wymaganych kluczy i przykładowymi (fałszywymi) wartościami.
    - Popraw komunikat w Program.cs, który mówi o „appsettings.json”, tak żeby wskazywał na user-secrets / zmienne środowiskowe.
@@ -76,7 +76,7 @@ Etap 1 z docs/PLAN_NAPRAWY.md.
 5. Dodaj rate limiting na POST /api/auth/login: 5 prób na minutę na IP, odpowiedź 429 z JSON { message: "Za dużo prób logowania. Spróbuj za minutę." }.
 6. Dodaj app.UseHsts() poza środowiskiem Development. Usuń "UseHttpsRedirection": false z appsettings.Production.json.
 7. W CarsController.ReturnById i MarkLost bierz użytkownika wyłącznie z tokena (GetLoginId()); usuń pola LoginId i MarkedBy z CarReturnByIdRequest/CarLostRequest (albo całe klasy, jeśli są puste) i odpowiednio uprość car.service.ts po stronie frontendu.
-8. Usuń szablon pogodowy: Controllers/WeatherForecastController.cs, WeatherForecast.cs, AngularApp1.Server.http (albo zastąp go przykładami dla /api/auth/login i /api/cars/registry), '/weatherforecast' z src/proxy.conf.js.
+8. Usuń szablon pogodowy: Controllers/WeatherForecastController.cs, WeatherForecast.cs, SystemKluczykowy.Api.http (albo zastąp go przykładami dla /api/auth/login i /api/cars/registry), '/weatherforecast' z src/proxy.conf.js.
 9. Usuń nieużywane polityki "PracownikOrAdmin" i "AdminOnly" oraz plik Authorization/RoleRequirement.cs – ale najpierw potwierdź grepem, że nic ich nie używa.
 ```
 
@@ -89,7 +89,7 @@ Etap 1 z docs/PLAN_NAPRAWY.md.
 ```text
 Etap 2 z docs/PLAN_NAPRAWY.md. Cel: kod QR raz nadany nigdy nie zmienia się automatycznie.
 
-1. AngularApp1.Server/Services/DbInitializer.cs: zostaw w Initialize tylko db.Database.Migrate() i seed przykładowych aut (gdy tabela pusta). Usuń metody AllowSpareKeysForSamePlate, EnsureNoteColumn, EnsureLogNoteColumn, RenameLegacyKeyNames, MigrateLegacyQrCodes, SyncQrRegistrationSuffix i wszystkie helpery/regexy, które po tym nie są używane.
+1. SystemKluczykowy.Api/Services/DbInitializer.cs: zostaw w Initialize tylko db.Database.Migrate() i seed przykładowych aut (gdy tabela pusta). Usuń metody AllowSpareKeysForSamePlate, EnsureNoteColumn, EnsureLogNoteColumn, RenameLegacyKeyNames, MigrateLegacyQrCodes, SyncQrRegistrationSuffix i wszystkie helpery/regexy, które po tym nie są używane.
    UWAGA: kolumny Note w cars i car_logs były dodawane surowym SQL. Na obecnej lokalnej bazie już istnieją, więc nic się nie zepsuje. Porządna migracja powstanie w etapie 4 – nie twórz teraz migracji.
 2. Frontend, admin.component.ts, saveForm() w trybie edycji: przy zmianie tablic wysyłaj qrCode bez zmian (selected.qrCode), nie przeliczaj go funkcją qrCodeForCar. Jeśli qrCodeForCar przestanie być używana – usuń ją.
 3. Backend, CarStore.Update: kod QR zmieniaj tylko, gdy w żądaniu przyszedł niepusty i inny niż obecny, po sprawdzeniu unikalności (to już jest). Dodaj komentarz, że zmiana tablic nie zmienia QR.
@@ -106,7 +106,7 @@ Etap 2 z docs/PLAN_NAPRAWY.md. Cel: kod QR raz nadany nigdy nie zmienia się aut
 ```text
 Etap 3 z docs/PLAN_NAPRAWY.md (sekcja „Etap 3” – tabela 3.3 i szkice kodu). Decyzja biznesowa: pracownik MOŻE oddać klucz oznaczony jako zagubiony; zwrot cudzego klucza zostaje dozwolony.
 
-Backend (AngularApp1.Server):
+Backend (SystemKluczykowy.Api):
 1. Współbieżność: dodaj do Car właściwość `[Timestamp] public uint Version { get; set; }` (Npgsql mapuje ją na systemową kolumnę xmin – sprawdź w dokumentacji Npgsql dla EF Core 10, że to wciąż poprawny sposób, i dostosuj, jeśli nie). Nie twórz migracji (xmin nie wymaga kolumny). W kontrolerze obsłuż DbUpdateConcurrencyException → 409 { message: "Ktoś właśnie zmienił ten klucz. Odśwież i spróbuj ponownie." }.
 2. Atomowość: w Take, Return, ReturnById, MarkLost, MarkFound, CloseOpenTakeSession zmiana stanu klucza i dodanie wpisów CarLog mają iść w JEDNYM SaveChanges(). Usuń wszystkie bloki catch (PostgresException ...) przy SaveChanges (nigdy się nie wykonują, EF opakowuje wyjątki w DbUpdateException). W GetHistory też usuń – tabela zawsze istnieje.
 3. Take: walidacja notatki (max 2000) PRZED jakąkolwiek zmianą, także przed CloseOpenTakeSession.
@@ -121,7 +121,7 @@ Backend (AngularApp1.Server):
 12. Delete: brak rekordu → 404; klucz w użyciu → 409.
 13. MaskHolderForEmployee: zamiast modyfikować encję zwracaj DTO; pracownik nie widzi cudzej notatki (Note) ani LostBy/ReturnedBy.
 
-Frontend (angularapp1.client):
+Frontend (system-kluczykowy-web):
 14. Dostosuj admin.component.ts do FORCE_RETURN/ClosedByTakeover i EventType: usuń rozpoznawanie po treści notatki (AUTO_TAKEOVER_NOTE_PREFIX) i porównania ze stringiem 'W użyciu'; pokaż w historii wpisy LOST/FOUND.
 15. Obsłuż 409 w key-details i admin (czytelny komunikat + odświeżenie danych).
 16. Usuń podwójne wywołanie updateNote po takeCar (admin.component.ts, confirmStatusChange).
@@ -155,7 +155,7 @@ Etap 4 z docs/PLAN_NAPRAWY.md. Kontekst: przenosimy się na nową, pustą bazę 
 ## Prompt 5 – frontend
 
 ```text
-Etap 5 z docs/PLAN_NAPRAWY.md (sekcje 5.1–5.4), katalog angularapp1.client.
+Etap 5 z docs/PLAN_NAPRAWY.md (sekcje 5.1–5.4), katalog system-kluczykowy-web.
 
 1. Build produkcyjny musi przechodzić (`npm run build`, konfiguracja production). Dziś pada na budżetach: bundle startowy 1,05 MB > 1 MB oraz admin.component.scss 40,86 kB > 16 kB.
    - Zamień trasy /admin, /inventory, /scanner, /key/:code na lazy loading (komponenty standalone + loadComponent). Moduł AppModule możesz zostawić dla App albo przejść całkowicie na bootstrapApplication – wybierz prostsze i opisz.
@@ -171,7 +171,7 @@ Etap 5 z docs/PLAN_NAPRAWY.md (sekcje 5.1–5.4), katalog angularapp1.client.
 9. index.html: usuń maximum-scale=1 i user-scalable=no.
 10. ZIP z etykietami: URL.revokeObjectURL wywołuj z opóźnieniem (setTimeout), żeby nie przerywać pobierania.
 11. Paczki: `ng update @angular/core @angular/cli` do najnowszej 21.x (min. 21.2.28), potem `npm audit fix` (bez --force). Usuń jest-editor-support z dependencies; run-script-os przenieś do devDependencies z konkretną wersją. Pokaż wynik `npm audit` przed i po.
-12. angularapp1.client.esproj: JavaScriptTestFramework ustaw zgodnie z faktycznym frameworkiem testów (Vitest) albo usuń tę właściwość, jeśli VS jej nie wspiera.
+12. system-kluczykowy-web.esproj: JavaScriptTestFramework ustaw zgodnie z faktycznym frameworkiem testów (Vitest) albo usuń tę właściwość, jeśli VS jej nie wspiera.
 ```
 
 **Weryfikacja:** `npm run build` bez błędów; logowanie, skan, panel admina wyglądają jak wcześniej; po ręcznym usunięciu tokena z localStorage/sessionStorage i odświeżeniu → przejście do logowania.
@@ -183,7 +183,7 @@ Etap 5 z docs/PLAN_NAPRAWY.md (sekcje 5.1–5.4), katalog angularapp1.client.
 ```text
 Etap 6 z docs/PLAN_NAPRAWY.md.
 
-1. Backend: utwórz projekt testów xUnit (np. AngularApp1.Server.Tests obok AngularApp1.Server, dodaj do AngularApp1.slnx). Testy CarStore na prawdziwym PostgreSQL przez Testcontainers (paczka Testcontainers.PostgreSql) – każdy test na świeżej bazie po Migrate().
+1. Backend: utwórz projekt testów xUnit (np. SystemKluczykowy.Api.Tests obok SystemKluczykowy.Api, dodaj do SystemKluczykowy.slnx). Testy CarStore na prawdziwym PostgreSQL przez Testcontainers (paczka Testcontainers.PostgreSql) – każdy test na świeżej bazie po Migrate().
    Scenariusze minimum:
    - Take na wolnym kluczu → IN_USE + log TAKE
    - Take na kluczu IN_USE bez force → błąd; z force → FORCE_RETURN + TAKE
@@ -243,18 +243,18 @@ Nie uruchamiaj niczego na bazach – tylko przygotuj pliki i instrukcje.
 ```text
 Etap 7b z docs/PLAN_NAPRAWY.md. Cel: aplikację uruchamia się jednym kliknięciem, bez Dockera. Dwa tryby: programowanie (.bat) i gotowa aplikacja (.exe z dotnet publish).
 
-1. URUCHOM-DEV.bat w katalogu głównym: otwiera dwa okna – API (`dotnet run --launch-profile api` w AngularApp1.Server) i frontend (`npm start` w angularapp1.client; jeśli brak node_modules, najpierw `npm ci`), czeka, aż frontend odpowie (pętla z curl albo powershell Invoke-WebRequest, max ~60 s), potem otwiera https://localhost:4200. Usuń 1-URUCHOM-API.bat i 2-URUCHOM-FRONT.bat.
-2. ZBUDUJ-EXE.bat w katalogu głównym: `dotnet publish AngularApp1.Server -c Release -r win-x64 --self-contained -o publish`.
-   - Sprawdź, czy publish sam buduje Angulara przez angularapp1.client.esproj i czy pliki trafiają do publish\wwwroot. Jeśli nie – skrypt ma wykonać `npm ci` i `npm run build` w angularapp1.client i skopiować dist\...\browser do publish\wwwroot (sprawdź dokładną ścieżkę).
-   - Na końcu skrypt sprawdza, że istnieją publish\AngularApp1.Server.exe i publish\wwwroot\index.html, i wypisuje „Gotowe”.
+1. URUCHOM-DEV.bat w katalogu głównym: otwiera dwa okna – API (`dotnet run --launch-profile api` w SystemKluczykowy.Api) i frontend (`npm start` w system-kluczykowy-web; jeśli brak node_modules, najpierw `npm ci`), czeka, aż frontend odpowie (pętla z curl albo powershell Invoke-WebRequest, max ~60 s), potem otwiera https://localhost:4200. Usuń 1-URUCHOM-API.bat i 2-URUCHOM-FRONT.bat.
+2. ZBUDUJ-EXE.bat w katalogu głównym: `dotnet publish SystemKluczykowy.Api -c Release -r win-x64 --self-contained -o publish`.
+   - Sprawdź, czy publish sam buduje Angulara przez system-kluczykowy-web.esproj i czy pliki trafiają do publish\wwwroot. Jeśli nie – skrypt ma wykonać `npm ci` i `npm run build` w system-kluczykowy-web i skopiować dist\...\browser do publish\wwwroot (sprawdź dokładną ścieżkę).
+   - Na końcu skrypt sprawdza, że istnieją publish\SystemKluczykowy.Api.exe i publish\wwwroot\index.html, i wypisuje „Gotowe”.
    - Skrypt NIE nadpisuje istniejącego publish\appsettings.Production.json (lokalna konfiguracja użytkownika) ani publish\cert.pfx. Jeśli trzeba, publikuj do folderu tymczasowego i kopiuj z pominięciem tych plików.
 3. Konfiguracja produkcyjna:
-   - W repo: AngularApp1.Server/appsettings.Production.example.json z kluczami ConnectionStrings:DefaultConnection, Authentication:JwtKey, Seed:AdminPassword (opcjonalnie), App:PublicUrls oraz sekcją Kestrel:Endpoints – HTTP na http://localhost:5000 i HTTPS na https://0.0.0.0:5001 z certyfikatem z pliku (Path: cert.pfx, Password: placeholder). Wszystko z fałszywymi wartościami i komentarzami w README (JSON nie ma komentarzy).
-   - appsettings.Production.json z prawdziwymi wartościami ma być tylko lokalnie obok .exe – upewnij się, że .gitignore to obejmuje (publish*/ z etapu 0) i że plik appsettings.Production.json w AngularApp1.Server nie zawiera sekretów.
+   - W repo: SystemKluczykowy.Api/appsettings.Production.example.json z kluczami ConnectionStrings:DefaultConnection, Authentication:JwtKey, Seed:AdminPassword (opcjonalnie), App:PublicUrls oraz sekcją Kestrel:Endpoints – HTTP na http://localhost:5000 i HTTPS na https://0.0.0.0:5001 z certyfikatem z pliku (Path: cert.pfx, Password: placeholder). Wszystko z fałszywymi wartościami i komentarzami w README (JSON nie ma komentarzy).
+   - appsettings.Production.json z prawdziwymi wartościami ma być tylko lokalnie obok .exe – upewnij się, że .gitignore to obejmuje (publish*/ z etapu 0) i że plik appsettings.Production.json w SystemKluczykowy.Api nie zawiera sekretów.
    - Brak connection stringa lub klucza JWT → aplikacja kończy się czytelnym komunikatem po polsku: którego klucza brakuje i w którym pliku go uzupełnić.
 4. Certyfikat dla telefonów w sieci Wi-Fi: skrypt UTWORZ-CERTYFIKAT.bat, który wykonuje `dotnet dev-certs https -ep publish\cert.pfx -p <hasło podane przez użytkownika>` (hasło pobierane interaktywnie, nie zapisane w skrypcie) i przypomina, żeby to samo hasło wpisać w appsettings.Production.json.
    Uwaga: na komputerze bez SDK .NET `dotnet dev-certs` nie zadziała – certyfikat tworzymy na komputerze deweloperskim i kopiujemy razem z folderem publish. Opisz to.
-5. publish\URUCHOM-APLIKACJE.bat (kopiowany przez ZBUDUJ-EXE.bat): uruchamia AngularApp1.Server.exe, wypisuje adresy https://localhost:5001 oraz https://<IPv4 komputera w sieci lokalnej>:5001 (odczytane automatycznie, np. przez PowerShell Get-NetIPAddress z pominięciem adresów 127.* i 169.254.*), i otwiera przeglądarkę na localhost.
+5. publish\URUCHOM-APLIKACJE.bat (kopiowany przez ZBUDUJ-EXE.bat): uruchamia SystemKluczykowy.Api.exe, wypisuje adresy https://localhost:5001 oraz https://<IPv4 komputera w sieci lokalnej>:5001 (odczytane automatycznie, np. przez PowerShell Get-NetIPAddress z pominięciem adresów 127.* i 169.254.*), i otwiera przeglądarkę na localhost.
 6. Upewnij się, że w Production działa UseHttpsRedirection i HSTS, a forwarded headers nie przeszkadzają przy uruchomieniu bez proxy.
 7. README: nowa sekcja „Uruchamianie” z dwoma trybami (DEV i EXE), krokami pierwszej konfiguracji (Supabase, appsettings.Production.json, certyfikat, zapora Windows – zezwolić w sieci prywatnej), oraz uwagą, że aplikacja działa tylko gdy komputer jest włączony, a praca 24/7 to etap 8 (Docker + hosting).
 8. Przypomnij w podsumowaniu, że publicBaseUrl w environment (prod) trzeba ustawić na adres używany przez telefony przed wydrukiem etykiet QR.
@@ -278,7 +278,7 @@ Przetestuj ZBUDUJ-EXE.bat, jeśli możesz, i pokaż strukturę folderu publish (
 Etap 8 z docs/PLAN_NAPRAWY.md (rozdział 7). Hosting: Render, Web Service z Dockerem, plan free.
 
 1. Dockerfile w katalogu głównym (multi-stage): node:22 buduje Angulara (npm ci, npm run build), sdk:10.0 robi dotnet publish backendu, aspnet:10.0 uruchamia. Wynik builda Angulara (sprawdź dokładną ścieżkę dist/.../browser) skopiuj do wwwroot opublikowanej aplikacji.
-2. W AngularApp1.Server.csproj uwarunkuj ProjectReference do angularapp1.client.esproj (np. Condition="'$(SkipSpaBuild)' != 'true'") i przekazuj -p:SkipSpaBuild=true w Dockerfile. Upewnij się, że uruchamianie z Visual Studio (profil https ze SpaProxy) dalej działa – opisz, jak to sprawdziłeś.
+2. W SystemKluczykowy.Api.csproj uwarunkuj ProjectReference do system-kluczykowy-web.esproj (np. Condition="'$(SkipSpaBuild)' != 'true'") i przekazuj -p:SkipSpaBuild=true w Dockerfile. Upewnij się, że uruchamianie z Visual Studio (profil https ze SpaProxy) dalej działa – opisz, jak to sprawdziłeś.
 3. Wyłącz w kontenerze target KillLockedServerProcess (już ma warunek Windows_NT – potwierdź).
 4. .dockerignore: bin, obj, node_modules, .angular, dist, .vs, .git, docs/screenshots.
 5. Sprawdź w aktualnej dokumentacji Render, na jakim porcie platforma oczekuje usługi Docker i jak przekazuje go do kontenera, i skonfiguruj ASP.NET (ASPNETCORE_HTTP_PORTS albo ENV w Dockerfile) zgodnie z tym.
@@ -303,7 +303,7 @@ Etap 9 z docs/PLAN_NAPRAWY.md.
 
 1. README.md – przepisz zgodnie z aktualnym stanem: opis, stack, architektura (Supabase + Render), uruchomienie lokalne (user-secrets, baza dev w Supabase, bez lokalnego PostgreSQL), wdrożenie, zmienne środowiskowe (tabela), format kodów QR (kod nie zmienia się po zmianie tablic), rozwiązywanie problemów. Bez haseł i bez tabeli kont testowych. Zachowaj sekcję zrzutów ekranu.
 2. STRUKTURA_PROJEKTU.md – popraw link do repo na https://github.com/DominikPochopien/System-Kluczykowy, zaktualizuj opisy plików (JwtService tylko generuje tokeny; DbInitializer = migracje + seed; UserService; nowe komponenty frontu; testy; Dockerfile; docs/supabase).
-3. CHANGELOG.md w katalogu głównym w formacie Keep a Changelog, wersja 1.0.0 z listą zmian z etapów 0–8. Usuń szablonowe AngularApp1.Server/CHANGELOG.md i angularapp1.client/CHANGELOG.md.
+3. CHANGELOG.md w katalogu głównym w formacie Keep a Changelog, wersja 1.0.0 z listą zmian z etapów 0–8. Usuń szablonowe SystemKluczykowy.Api/CHANGELOG.md i system-kluczykowy-web/CHANGELOG.md.
 4. docs/screenshots: ujednolić nazwy (numeracja bez luk, same myślniki, bez polskich znaków) i zaktualizować odwołania w README.
 5. NIE zmieniaj nazw projektów (AngularApp1.*) w tym kroku – przygotuj tylko listę wszystkich miejsc, które trzeba by zmienić przy rename (csproj, slnx, namespace, esproj, angular.json, package.json, Dockerfile, render.yaml, bat-y, README), żebym zdecydował osobno.
 ```

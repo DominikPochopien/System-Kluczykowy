@@ -57,7 +57,7 @@ Najprościej: dwuklik **`scripts\POLACZ-SUPABASE.bat`** – pyta o host poolera,
 Przy kolejnym uruchomieniu Enter zostawia obecny host i użytkownika (odczytane z user-secrets,
 nie są wypisywane na ekranie) – wystarczy podać hasło.
 
-Ręcznie, w folderze `AngularApp1.Server`:
+Ręcznie, w folderze `SystemKluczykowy.Api`:
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=<HOST-DEV>;Port=5432;Database=postgres;Username=<postgres.REF-DEV>;Password=<HASLO>;SSL Mode=Require;Maximum Pool Size=10"
@@ -83,7 +83,7 @@ Na dole wyniku: wszystkie tabele `rls_wlaczone = true`, drugie zapytanie – 0 w
 ## 4. Prod: schemat
 
 Connection stringa prod **nie** zapisuj w user-secrets (tam jest dev). Jednorazowo, w tym
-samym oknie PowerShella, w folderze `AngularApp1.Server`:
+samym oknie PowerShella, w folderze `SystemKluczykowy.Api`:
 
 ```powershell
 $p = Read-Host "Hasło bazy kluczyki-prod" -AsSecureString

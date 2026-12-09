@@ -95,7 +95,7 @@ Konta są w tabeli `users` w bazie, hasła zapisywane jako hash (PBKDF2, `Passwo
 - Seed nie zmienia istniejących kont – zmiana `Seed:AdminPassword` później nie zmienia hasła admina.
 - Wyłączone konto (`IsActive = false`) nie może się zalogować, a jego historia zostaje.
 
-Ustawienie lokalnie (w folderze `AngularApp1.Server`):
+Ustawienie lokalnie (w folderze `SystemKluczykowy.Api`):
 
 ```bash
 dotnet user-secrets set "Seed:AdminPassword" "<twoje hasło admina>"
@@ -110,7 +110,7 @@ Schemat bazy tworzy jedna migracja `InitialCreate` (EF Core), uruchamiana automa
 
 ```bash
 dotnet tool restore                              # raz – instaluje dotnet-ef z dotnet-tools.json
-cd AngularApp1.Server
+cd SystemKluczykowy.Api
 dotnet ef migrations add NazwaZmiany
 dotnet ef migrations script -o schemat.sql       # podgląd SQL bez łączenia z bazą
 ```
@@ -130,7 +130,7 @@ Dwa tryby, oba bez Dockera:
 
 ### Tryb DEV – programowanie
 
-1. **Raz:** konfiguracja dev w user-secrets (poza repo), w folderze `AngularApp1.Server`:
+1. **Raz:** konfiguracja dev w user-secrets (poza repo), w folderze `SystemKluczykowy.Api`:
    ```bash
    dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection string do kluczyki-dev>"
    dotnet user-secrets set "Authentication:JwtKey" "<losowy tekst, min. 32 znaki>"
@@ -152,13 +152,13 @@ Zamknięcie okna API albo Frontend zatrzymuje tę część aplikacji. Visual Stu
 **1. Baza w Supabase.** Projekt `kluczyki-prod` (osobny niż dev), connection string z **Connect → Session pooler** zamieniony na format Npgsql – [`docs/supabase/README.md`](docs/supabase/README.md). Tabele utworzą się same przy pierwszym starcie aplikacji.
 
 **2. Budowanie.** Dwuklik **`ZBUDUJ-EXE.bat`** (potrzebne .NET SDK i Node.js – tylko na komputerze, na którym budujesz). Skrypt:
-- wykonuje `dotnet publish AngularApp1.Server -c Release -r win-x64 --self-contained` – publish sam buduje Angulara (`ng build`, przez `angularapp1.client.esproj`) i wkłada go do `wwwroot`,
+- wykonuje `dotnet publish SystemKluczykowy.Api -c Release -r win-x64 --self-contained` – publish sam buduje Angulara (`ng build`, przez `system-kluczykowy-web.esproj`) i wkłada go do `wwwroot`,
 - publikuje do `publish-tmp\` i kopiuje do `publish\` **z pominięciem** `appsettings.Production.json` i `cert.pfx`, więc Twoja lokalna konfiguracja nigdy nie zostanie nadpisana,
-- kopiuje `URUCHOM-APLIKACJE.bat` do `publish\`, sprawdza, że jest `AngularApp1.Server.exe` i `wwwroot\index.html`, i wypisuje „Gotowe”.
+- kopiuje `URUCHOM-APLIKACJE.bat` do `publish\`, sprawdza, że jest `SystemKluczykowy.Api.exe` i `wwwroot\index.html`, i wypisuje „Gotowe”.
 
 Folder `publish\` (ok. 120 MB) jest w `.gitignore` i można go skopiować na inny komputer z Windows bez .NET.
 
-**3. Plik `publish\appsettings.Production.json`.** Skopiuj wzór `publish\appsettings.Production.example.json` jako `publish\appsettings.Production.json` i wpisz prawdziwe wartości. Ten plik jest **tylko lokalnie obok .exe**, nie trafia do Gita (plik `appsettings.Production.json` w `AngularApp1.Server` ma puste wartości i nie jest kopiowany do publish).
+**3. Plik `publish\appsettings.Production.json`.** Skopiuj wzór `publish\appsettings.Production.example.json` jako `publish\appsettings.Production.json` i wpisz prawdziwe wartości. Ten plik jest **tylko lokalnie obok .exe**, nie trafia do Gita (plik `appsettings.Production.json` w `SystemKluczykowy.Api` ma puste wartości i nie jest kopiowany do publish).
 
 | Klucz | Wymagany | Co wpisać |
 | :--- | :--- | :--- |
@@ -182,12 +182,12 @@ Jeśli czegoś brakuje albo została wartość ze wzoru (tekst `PRZYKLADOW...`),
 - Certyfikat jest wystawiony na `localhost`, więc telefon pokaże ostrzeżenie – zaakceptuj je raz.
 - `cert.pfx` zawiera klucz prywatny: nie wysyłaj go nikomu (`*.pfx` jest w `.gitignore`).
 
-**5. Zapora Windows.** Przy pierwszym starcie Windows zapyta o dostęp dla `AngularApp1.Server` – zaznacz **Sieci prywatne** (nie publiczne). Sieć Wi-Fi musi mieć w Windows profil **Prywatna** (Ustawienia → Sieć i Internet → Wi-Fi → właściwości). Jeśli pominiesz okno: Zabezpieczenia Windows → Zapora → *Zezwalaj aplikacji na dostęp przez zaporę*.
+**5. Zapora Windows.** Przy pierwszym starcie Windows zapyta o dostęp dla `SystemKluczykowy.Api` – zaznacz **Sieci prywatne** (nie publiczne). Sieć Wi-Fi musi mieć w Windows profil **Prywatna** (Ustawienia → Sieć i Internet → Wi-Fi → właściwości). Jeśli pominiesz okno: Zabezpieczenia Windows → Zapora → *Zezwalaj aplikacji na dostęp przez zaporę*.
 
 **6. Start.** Dwuklik **`publish\URUCHOM-APLIKACJE.bat`**. Skrypt odczytuje adres IP komputera w sieci lokalnej, wypisuje **https://&lt;IP komputera&gt;:5001** i otwiera go w przeglądarce, gdy aplikacja wystartuje. **Ten sam adres wpisujesz na telefonie** w tej samej sieci Wi-Fi. Gdy nie da się odczytać IP (brak sieci), skrypt otwiera **https://localhost:5001** – działa wtedy tylko na tym komputerze. Przeglądarka na komputerze też pokaże ostrzeżenie o certyfikacie (jest wystawiony na `localhost`) – zaakceptuj je raz. **Zamknięcie okna zatrzymuje aplikację.** Adres IP może się zmienić po restarcie routera – sprawdzaj go w oknie skryptu (docelowo warto ustawić stały adres w routerze).
 
 **7. Kody QR.** Kod na etykiecie zawiera adres strony – zwykły aparat telefonu otwiera właśnie ten adres. Panel „Generuj kod QR” pokazuje, jaki adres trafi do kodów. Ustala się on sam, w tej kolejności:
-1. `publicBaseUrl` w `angularapp1.client/src/environments/environment.ts` – jeśli wpisany (wymaga ponownego zbudowania),
+1. `publicBaseUrl` w `system-kluczykowy-web/src/environments/environment.ts` – jeśli wpisany (wymaga ponownego zbudowania),
 2. `App:PublicBaseUrl` w `appsettings.Production.json` (DEV: `dotnet user-secrets set "App:PublicBaseUrl" "..."`) – bez budowania, wystarczy restart,
 3. adres panelu admina z `localhost` zamienionym na IP komputera w sieci (wykrywa je serwer) – w DEV `https://<IP>:4200`, w EXE `https://<IP>:5001`. Dzięki temu do testów na telefonie w tym samym Wi-Fi nic nie trzeba ustawiać.
 

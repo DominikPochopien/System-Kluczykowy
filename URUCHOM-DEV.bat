@@ -13,8 +13,8 @@ if errorlevel 1 goto :no_npm
 rem Bez node_modules najpierw instalujemy paczki (npm ci) - pierwszy start trwa wtedy dluzej.
 set "FRONT_CMD=npm start"
 set "MAX_WAIT=60"
-if not exist "angularapp1.client\node_modules\" set "FRONT_CMD=npm ci && npm start"
-if not exist "angularapp1.client\node_modules\" set "MAX_WAIT=300"
+if not exist "system-kluczykowy-web\node_modules\" set "FRONT_CMD=npm ci && npm start"
+if not exist "system-kluczykowy-web\node_modules\" set "MAX_WAIT=300"
 
 echo.
 echo === System kluczykowy - tryb programowania ===
@@ -27,8 +27,8 @@ echo.
 echo Zamkniecie okna API albo Frontend zatrzymuje te czesc aplikacji.
 echo.
 
-start "System kluczykowy - API" /D "%~dp0AngularApp1.Server" cmd /k dotnet run --launch-profile api
-start "System kluczykowy - Frontend" /D "%~dp0angularapp1.client" cmd /k "%FRONT_CMD%"
+start "System kluczykowy - API" /D "%~dp0SystemKluczykowy.Api" cmd /k dotnet run --launch-profile api
+start "System kluczykowy - Frontend" /D "%~dp0system-kluczykowy-web" cmd /k "%FRONT_CMD%"
 
 echo Czekam, az frontend zacznie odpowiadac (max %MAX_WAIT% s)...
 set /a WAITED=0

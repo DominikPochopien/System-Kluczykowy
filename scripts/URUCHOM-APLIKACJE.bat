@@ -8,7 +8,7 @@ rem Konfiguracja (appsettings.Production.json, cert.pfx) jest czytana z biezaceg
 cd /d "%~dp0"
 set "ASPNETCORE_ENVIRONMENT=Production"
 
-if not exist "AngularApp1.Server.exe" goto :no_exe
+if not exist "SystemKluczykowy.Api.exe" goto :no_exe
 if not exist "appsettings.Production.json" goto :no_config
 
 rem Adres IP komputera w sieci lokalnej: najpierw karty z brama domyslna (Wi-Fi / Ethernet),
@@ -42,13 +42,13 @@ echo.
 rem W tle: gdy aplikacja zacznie nasluchiwac na porcie 5001 (max 60 s), otworz przegladarke na APP_URL.
 start "" /min powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 60; $i++) { try { $c = New-Object Net.Sockets.TcpClient('localhost', 5001); $c.Close(); Start-Process '%APP_URL%'; exit } catch { Start-Sleep -Seconds 1 } }"
 
-AngularApp1.Server.exe
+SystemKluczykowy.Api.exe
 echo.
 echo Aplikacja zostala zatrzymana - komunikat wyzej.
 goto :end
 
 :no_exe
-echo [BLAD] Nie ma AngularApp1.Server.exe w tym folderze. Zbuduj aplikacje skryptem ZBUDUJ-EXE.bat.
+echo [BLAD] Nie ma SystemKluczykowy.Api.exe w tym folderze. Zbuduj aplikacje skryptem ZBUDUJ-EXE.bat.
 goto :end
 
 :no_config

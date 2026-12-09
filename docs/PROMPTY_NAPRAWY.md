@@ -2,6 +2,8 @@
 
 Gotowe polecenia dla AI (Claude Code w folderze projektu albo czat z dostępem do repo). Każdy etap to osobny prompt. Wyjaśnienia, „dlaczego”, są w [`PLAN_NAPRAWY.md`](PLAN_NAPRAWY.md).
 
+> **Stan:** etapy 0–7b, 9 i 9b są wykonane (status na górze [`PLAN_NAPRAWY.md`](PLAN_NAPRAWY.md)), do zrobienia zostały etap 8 (Docker + hosting) i opcjonalny 10. Prompty zostają jako zapis przebiegu prac; ścieżki są zaktualizowane do nowych nazw projektów (`SystemKluczykowy.Api`, `system-kluczykowy-web`), a skrypty pomocnicze leżą w `scripts/`.
+
 ## Jak używać
 
 1. Na początku każdej nowej sesji wklej **Prompt 00 – kontekst**.
@@ -212,6 +214,8 @@ Etap 6 z docs/PLAN_NAPRAWY.md.
 2. Jeśli kreator pozwala – wyłącz Data API / automatyczne wystawianie tabel z `public`.
 3. Skopiuj z **Connect → Session pooler** host i nazwę użytkownika (bez hasła) – podasz je w prompcie.
 
+> Po etapie 9: baza powstała od zera, więc skrypty z punktu 4 (`export_local.ps1`, `import_supabase.ps1`) zostały usunięte (są w historii Gita). Połączenie trybu DEV z Supabase ustawia dziś `scripts\POLACZ-SUPABASE.bat`.
+
 ```text
 Etap 7 z docs/PLAN_NAPRAWY.md (rozdział 6). Mam projekty Supabase kluczyki-dev i kluczyki-prod. Host session poolera: <WKLEJ HOST>, użytkownik: <WKLEJ postgres.REF>. Hasło ustawię sam – używaj placeholdera <HASLO>.
 
@@ -252,7 +256,7 @@ Etap 7b z docs/PLAN_NAPRAWY.md. Cel: aplikację uruchamia się jednym kliknięci
    - W repo: SystemKluczykowy.Api/appsettings.Production.example.json z kluczami ConnectionStrings:DefaultConnection, Authentication:JwtKey, Seed:AdminPassword (opcjonalnie), App:PublicUrls oraz sekcją Kestrel:Endpoints – HTTP na http://localhost:5000 i HTTPS na https://0.0.0.0:5001 z certyfikatem z pliku (Path: cert.pfx, Password: placeholder). Wszystko z fałszywymi wartościami i komentarzami w README (JSON nie ma komentarzy).
    - appsettings.Production.json z prawdziwymi wartościami ma być tylko lokalnie obok .exe – upewnij się, że .gitignore to obejmuje (publish*/ z etapu 0) i że plik appsettings.Production.json w SystemKluczykowy.Api nie zawiera sekretów.
    - Brak connection stringa lub klucza JWT → aplikacja kończy się czytelnym komunikatem po polsku: którego klucza brakuje i w którym pliku go uzupełnić.
-4. Certyfikat dla telefonów w sieci Wi-Fi: skrypt UTWORZ-CERTYFIKAT.bat, który wykonuje `dotnet dev-certs https -ep publish\cert.pfx -p <hasło podane przez użytkownika>` (hasło pobierane interaktywnie, nie zapisane w skrypcie) i przypomina, żeby to samo hasło wpisać w appsettings.Production.json.
+4. Certyfikat dla telefonów w sieci Wi-Fi: skrypt UTWORZ-CERTYFIKAT.bat (dziś w scripts\), który wykonuje `dotnet dev-certs https -ep publish\cert.pfx -p <hasło podane przez użytkownika>` (hasło pobierane interaktywnie, nie zapisane w skrypcie) i przypomina, żeby to samo hasło wpisać w appsettings.Production.json.
    Uwaga: na komputerze bez SDK .NET `dotnet dev-certs` nie zadziała – certyfikat tworzymy na komputerze deweloperskim i kopiujemy razem z folderem publish. Opisz to.
 5. publish\URUCHOM-APLIKACJE.bat (kopiowany przez ZBUDUJ-EXE.bat): uruchamia SystemKluczykowy.Api.exe, wypisuje adresy https://localhost:5001 oraz https://<IPv4 komputera w sieci lokalnej>:5001 (odczytane automatycznie, np. przez PowerShell Get-NetIPAddress z pominięciem adresów 127.* i 169.254.*), i otwiera przeglądarkę na localhost.
 6. Upewnij się, że w Production działa UseHttpsRedirection i HSTS, a forwarded headers nie przeszkadzają przy uruchomieniu bez proxy.
@@ -310,7 +314,9 @@ Etap 9 z docs/PLAN_NAPRAWY.md.
 
 ---
 
-## Prompt 9b (opcjonalny) – zmiana nazw projektów
+## Prompt 9b (opcjonalny) – zmiana nazw projektów ✅ wykonany
+
+> Dawne nazwy `AngularApp1.*` / `angularapp1.client` występują poniżej celowo – opisują, z czego na co zmieniano nazwy.
 
 ```text
 Na podstawie listy z etapu 9 zmień nazwy: AngularApp1.Server → SystemKluczykowy.Api (folder, csproj, namespace, nazwa DLL), angularapp1.client → system-kluczykowy-web (folder, esproj, package.json name, angular.json project name, ścieżka dist), AngularApp1.slnx → SystemKluczykowy.slnx. Zaktualizuj Dockerfile, render.yaml, .bat, README, STRUKTURA_PROJEKTU.md, CI. Klucze w localStorage z prefiksem "klucz-zapas." zmień na "system-kluczykowy." z jednorazowym przeniesieniem starych wartości (żeby użytkownicy nie stracili zapamiętanego loginu i motywu).

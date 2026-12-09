@@ -4,6 +4,26 @@
 > Gotowe polecenia dla AI (Claude Code) do każdego etapu są w pliku [`PROMPTY_NAPRAWY.md`](PROMPTY_NAPRAWY.md).
 > Numery w nawiasach, np. **(P1)**, odsyłają do listy problemów z przeglądu kodu.
 
+## Status (2026-12-09) – wersja 1.0.0
+
+| Etap | Stan |
+|---|---|
+| 0 – porządek w repo | ✅ zrobione |
+| 1 – sekrety i bezpieczeństwo API | ✅ zrobione |
+| 2 – stabilne kody QR | ✅ zrobione |
+| 3 – logika operacji na kluczach | ✅ zrobione |
+| 4 – użytkownicy w bazie + czyste migracje | ✅ zrobione |
+| 5 – frontend | ✅ zrobione |
+| 6 – testy i CI | ✅ zrobione |
+| 7 – Supabase | ✅ zrobione – baza założona **od zera** (bez przenoszenia danych z lokalnej bazy) |
+| 7b – `.bat` / `.exe` | ✅ zrobione |
+| 8 – Docker + hosting | ⏳ do zrobienia (krok nauki) |
+| 9 – dokumentacja | ✅ zrobione (README, `STRUKTURA_PROJEKTU.md`, `CHANGELOG.md`, porządek w repo) |
+| 9b – zmiana nazw | ✅ zrobione: `SystemKluczykowy.Api`, `SystemKluczykowy.Api.Tests`, `system-kluczykowy-web`, `SystemKluczykowy.slnx` |
+| 10 – ulepszenia | ⏳ opcjonalnie (panel kont, SignalR, model Vehicle/Key) |
+
+Historia zmian: [`CHANGELOG.md`](../CHANGELOG.md). Ścieżki w tym dokumencie odpowiadają już nowym nazwom projektów; opisy etapów zostały w formie planu (stan „przed”).
+
 ---
 
 ## Spis treści
@@ -439,7 +459,7 @@ Robisz go, gdy etapy 0–7b działają. Czego się nauczysz: Dockerfile (budowan
 - README: nowa instrukcja uruchomienia (dev z Supabase), wdrożenie, zmienne środowiskowe, bez haseł.
 - `STRUKTURA_PROJEKTU.md`: poprawny link do repo, aktualne opisy plików.
 - Prawdziwy `CHANGELOG.md` (zamiast szablonów VS).
-- *Opcjonalnie, na końcu:* zmiana nazw `AngularApp1.Server` → `SystemKluczykowy.Api`, `angularapp1.client` → `system-kluczykowy-web`. Dotyka wielu plików – robić jako osobny commit, gdy wszystko inne działa.
+- *Opcjonalnie, na końcu (etap 9b – ✅ zrobione):* zmiana nazw dawnych projektów `AngularApp1.Server` → `SystemKluczykowy.Api`, `angularapp1.client` → `system-kluczykowy-web`. Dotyka wielu plików – robione jako osobny commit, gdy wszystko inne działało.
 
 ### Etap 10 (opcjonalny) – Ulepszenia
 
@@ -500,6 +520,8 @@ dotnet ef database update      # na bazie dev (connection string z user-secrets)
 Albo po prostu start aplikacji – `Migrate()` wykona migrację. Potem kroki z 6.2.
 
 ### 6.5 Przeniesienie danych z lokalnej bazy
+
+> **Decyzja (etap 7):** baza w Supabase została założona **od zera** – dane z lokalnej bazy nie były przenoszone, a skrypty eksportu/importu usunięto w etapie 9 (zostały w historii Gita, commit `29ff80c`). Poniższy opis zostaje jako instrukcja na wypadek migracji danych w przyszłości.
 
 Tylko dane (schemat tworzy migracja). Przykład z `psql` (instaluje się razem z PostgreSQL/pgAdmin):
 

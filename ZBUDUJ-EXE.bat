@@ -67,7 +67,7 @@ if not exist "%OUT%\appsettings.Production.json" (
     echo   i wpisz prawdziwe wartosci - opis w README, sekcja Uruchamianie.
 )
 if not exist "%OUT%\cert.pfx" (
-    echo [DO ZROBIENIA] Brak publish\cert.pfx - uruchom UTWORZ-CERTYFIKAT.bat - HTTPS dla telefonow.
+    echo [DO ZROBIENIA] Brak publish\cert.pfx - uruchom scripts\UTWORZ-CERTYFIKAT.bat - HTTPS dla telefonow.
 )
 echo Start aplikacji: publish\URUCHOM-APLIKACJE.bat
 goto :end

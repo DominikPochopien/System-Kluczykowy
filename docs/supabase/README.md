@@ -7,12 +7,13 @@ Tło i decyzje: [`docs/PLAN_NAPRAWY.md`, rozdział 6](../PLAN_NAPRAWY.md#6-supab
 | Plik | Do czego |
 |---|---|
 | `01_security.sql` | RLS bez polityk + `revoke` dla `anon`/`authenticated` (SQL Editor) |
-| `export_local.ps1` | eksport `cars` i `car_logs` z lokalnej bazy `system_kluczykowy` do CSV |
-| `import_supabase.ps1` | import CSV do Supabase, mapowanie starych wpisów, `setval`, kontrola liczby wierszy |
+| [`scripts/POLACZ-SUPABASE.bat`](../../scripts/POLACZ-SUPABASE.bat) | tryb DEV: pyta o host, użytkownika i hasło, zapisuje connection string w user-secrets i tworzy tabele (`dotnet ef database update`) |
 
-> **Nigdy nie wpisuj haseł do plików w repo.** Skrypty pytają o hasło (albo biorą je
-> z `PGPASSWORD` ustawionego w bieżącym oknie PowerShella). Pliki CSV zawierają dane
-> osobowe – domyślnie trafiają do `%USERPROFILE%\kluczyki-export`, poza repozytorium.
+Baza powstaje **od zera** w Supabase – schemat tworzy migracja EF, konto admina seed przy
+pierwszym starcie. Lokalny PostgreSQL nie jest potrzebny.
+
+> **Nigdy nie wpisuj haseł ani hosta/identyfikatora projektu do plików w repo.** Skrypt pyta
+> o nie przy uruchomieniu i zapisuje je tylko w user-secrets (profil użytkownika Windows).
 
 ---
 
@@ -21,9 +22,8 @@ Tło i decyzje: [`docs/PLAN_NAPRAWY.md`, rozdział 6](../PLAN_NAPRAWY.md#6-supab
 1. Projekty `kluczyki-dev` i `kluczyki-prod`, region **Central EU (Frankfurt)**.
 2. Dla każdego: **Connect → Session pooler** → zapisz `Host` i `User` (`postgres.<PROJECT-REF>`).
    Host i użytkownik **różnią się** między dev i prod.
-3. `psql` – instaluje się razem z PostgreSQL (`C:\Program Files\PostgreSQL\<wersja>\bin`).
-   Skrypty same go znajdą; w razie czego podaj `-PsqlPath`.
-4. Narzędzie EF z repo: w katalogu głównym repozytorium `dotnet tool restore`.
+3. Narzędzie EF z repo: w katalogu głównym repozytorium `dotnet tool restore`
+   (`POLACZ-SUPABASE.bat` robi to sam).
 
 ### Connection string (format Npgsql)
 
@@ -52,7 +52,12 @@ Host=<HOST>;Port=5432;Database=postgres;Username=<postgres.REF>;Password=<HASLO>
 
 ## 1. Dev: schemat
 
-W folderze `AngularApp1.Server`:
+Najprościej: dwuklik **`scripts\POLACZ-SUPABASE.bat`** – pyta o host poolera, użytkownika
+(`postgres.<PROJECT-REF>`) i hasło, zapisuje connection string w user-secrets i tworzy tabele.
+Przy kolejnym uruchomieniu Enter zostawia obecny host i użytkownika (odczytane z user-secrets,
+nie są wypisywane na ekranie) – wystarczy podać hasło.
+
+Ręcznie, w folderze `AngularApp1.Server`:
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=<HOST-DEV>;Port=5432;Database=postgres;Username=<postgres.REF-DEV>;Password=<HASLO>;SSL Mode=Require;Maximum Pool Size=10"
@@ -88,41 +93,19 @@ Remove-Item Env:ConnectionStrings__DefaultConnection
 ```
 
 Zmienna środowiskowa ma pierwszeństwo przed user-secrets, a hasło nie trafia do historii poleceń.
-**Nie uruchamiaj jeszcze aplikacji na prod** – najpierw import (krok 6).
+(Ten krok jest opcjonalny – tabele utworzy też sama aplikacja przy pierwszym starcie.)
 
 ## 5. Prod: zabezpieczenie Data API
 
 Jak w kroku 2, ale w projekcie `kluczyki-prod`.
 
-## 6. Prod: import danych z lokalnej bazy
+## 6. Prod: dane startowe
 
-W katalogu głównym repozytorium:
-
-```powershell
-# a) eksport z lokalnej bazy system_kluczykowy (pyta o hasło użytkownika postgres)
-powershell -ExecutionPolicy Bypass -File docs\supabase\export_local.ps1
-
-# b) import do kluczyki-prod (pyta o potwierdzenie "TAK" i o hasło)
-powershell -ExecutionPolicy Bypass -File docs\supabase\import_supabase.ps1 `
-    -PoolerHost <HOST-PROD> -User <postgres.REF-PROD>
-```
-
-Co robi import:
-- przerywa, jeśli `cars`/`car_logs` w Supabase nie są puste (ochrona przed podwójnym importem),
-- wszystko w jednej transakcji – błąd = nic nie zostaje zapisane,
-- stare wpisy `RETURN` z notatką „Automatyczny zwrot przy przejęciu przez X” zamienia na
-  `FORCE_RETURN` z notatką `X` (tak zapisuje je obecny kod),
-- normalizuje statusy (`FREE`/`IN_USE`/`LOST`), pusty model → `-`,
-- przerywa, jeśli są wpisy historii dla nieistniejących kluczy (stara baza nie miała klucza
-  obcego) – wypisuje ich `carid`; świadomie pominiesz je flagą `-SkipOrphanLogs`,
-- ustawia liczniki `cars."Id"` i `car_logs.id` (`setval`),
-- na końcu pokazuje tabelę: liczba wierszy w lokalnej bazie / w CSV / w Supabase.
-
-Konta: tabela `users` nie jest przenoszona (wcześniej konta były w kodzie). Admin powstaje
-z `Seed__AdminPassword` przy pierwszym starcie. Stare wpisy historii mają loginy
-pracowników – pokażą się poprawnie z nazwą, gdy powstaną konta o tych samych loginach.
-
-Alternatywa: jeśli dane lokalne były tylko testowe, pomiń ten krok i zacznij od pustej bazy.
+Baza prod startuje pusta: przy pierwszym starcie aplikacja tworzy tabele (migracja)
+i konto `admin` z `Seed:AdminPassword`; klucze dodaje admin w panelu (przykładowe auta
+i konta testowe powstają tylko w środowisku Development). Danych z dawnej lokalnej bazy
+nie przenosimy (skrypty eksportu/importu CSV zostały usunięte – są w historii Gita,
+commit `29ff80c`, gdyby kiedyś były potrzebne).
 
 ## 7. Prod: pierwszy start
 
@@ -140,4 +123,3 @@ jest **oczekiwana** – to właśnie nasz stan „nikt przez Data API”.
 
 - Każda nowa tabela z migracji → dopisz ją do `01_security.sql` i uruchom go ponownie na dev i prod.
 - Free plan nie ma backupów: cotygodniowy `pg_dump` bazy prod (rozdział 6.6 planu).
-- Usuń pliki CSV z `%USERPROFILE%\kluczyki-export` po udanym imporcie.

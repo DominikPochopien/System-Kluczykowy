@@ -26,7 +26,7 @@ a także dodawanie nowych kluczy, edycję tablic rejestracyjnych oraz generowani
 
 ### Raport
 
-<img src="docs/screenshots/12-raport.png" width="100%">
+<img src="docs/screenshots/11-raport.png" width="100%">
 
 ### Wynik raportu
 
@@ -34,11 +34,11 @@ a także dodawanie nowych kluczy, edycję tablic rejestracyjnych oraz generowani
 
 ### Wynik raportu 2
 
-<img src="docs/screenshots/12-wynik_raportu_2.png" width="100%">
+<img src="docs/screenshots/13-wynik-raportu-2.png" width="100%">
 
 ### Historia kluczy
 
-![Historia kluczy](docs/screenshots/09-historia-kluczy.png)
+![Historia kluczy](docs/screenshots/08-historia-kluczy.png)
 
 ### Dodawanie klucza
 
@@ -46,7 +46,7 @@ a także dodawanie nowych kluczy, edycję tablic rejestracyjnych oraz generowani
 
 ### Edycja tablic
 
-![Edycja tablic](docs/screenshots/11-edycja-tablic.png)
+![Edycja tablic](docs/screenshots/10-edycja-tablic.png)
 
 ### Generowanie kodów QR
 
@@ -54,11 +54,11 @@ a także dodawanie nowych kluczy, edycję tablic rejestracyjnych oraz generowani
 
 ### Zapisywanie kodów QR
 
-![Zapisywanie kodów QR](docs/screenshots/07-Zapisywanie-kodów-qr.png)
+![Zapisywanie kodów QR](docs/screenshots/07-zapisywanie-kodow-qr.png)
 
 ### Notatki
 
-![Notatki](docs/screenshots/10-notatki.png)
+![Notatki](docs/screenshots/09-notatki.png)
 
 ### Skaner (pracownik)
 
@@ -102,7 +102,7 @@ dotnet user-secrets set "Seed:AdminPassword" "<twoje hasło admina>"
 dotnet user-secrets set "Seed:TestUsersPassword" "<wspólne hasło kont testowych>"
 ```
 
-W produkcji – `Seed:AdminPassword` w `publishppsettings.Production.json` (patrz [Uruchamianie](#uruchamianie)) albo zmienna środowiskowa `Seed__AdminPassword` (podwójny podkreślnik), tylko na czas pierwszego startu; po utworzeniu konta można ją usunąć.
+W produkcji – `Seed:AdminPassword` w `publish\appsettings.Production.json` (patrz [Uruchamianie](#uruchamianie)) albo zmienna środowiskowa `Seed__AdminPassword` (podwójny podkreślnik), tylko na czas pierwszego startu; po utworzeniu konta można ją usunąć.
 
 ### Migracje bazy
 
@@ -136,7 +136,7 @@ Dwa tryby, oba bez Dockera:
    dotnet user-secrets set "Authentication:JwtKey" "<losowy tekst, min. 32 znaki>"
    dotnet user-secrets set "Seed:AdminPassword" "<hasło admina>"
    ```
-   Format connection stringa do Supabase: [`docs/supabase/README.md`](docs/supabase/README.md).
+   Connection string możesz też ustawić skryptem **`scripts\POLACZ-SUPABASE.bat`** – pyta o host, użytkownika i hasło z Supabase (Connect → Session pooler), zapisuje je w user-secrets i tworzy tabele. Format connection stringa: [`docs/supabase/README.md`](docs/supabase/README.md).
 2. Dwuklik **`URUCHOM-DEV.bat`**. Otworzą się dwa okna:
    - **API** – `dotnet run --launch-profile api` (`https://localhost:7181`),
    - **Frontend** – `npm start` (Angular z automatycznym odświeżaniem). Jeśli nie ma `node_modules`, najpierw wykona się `npm ci`.
@@ -177,7 +177,7 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 Jeśli czegoś brakuje albo została wartość ze wzoru (tekst `PRZYKLADOW...`), aplikacja nie startuje i wypisuje po polsku, który klucz uzupełnić i w którym pliku. Zamiast pliku można użyć zmiennych środowiskowych z podwójnym podkreślnikiem, np. `Authentication__JwtKey`.
 
-**4. Certyfikat HTTPS dla telefonów.** Kamera w przeglądarce działa tylko przez HTTPS. Dwuklik **`UTWORZ-CERTYFIKAT.bat`** – pyta o hasło (nie zapisuje go nigdzie) i tworzy `publish\cert.pfx` przez `dotnet dev-certs https -ep`. To samo hasło wpisz w `Kestrel:Endpoints:Https:Certificate:Password`.
+**4. Certyfikat HTTPS dla telefonów.** Kamera w przeglądarce działa tylko przez HTTPS. Dwuklik **`scripts\UTWORZ-CERTYFIKAT.bat`** – pyta o hasło (nie zapisuje go nigdzie) i tworzy `publish\cert.pfx` przez `dotnet dev-certs https -ep`. To samo hasło wpisz w `Kestrel:Endpoints:Https:Certificate:Password`.
 - `dotnet dev-certs` wymaga .NET SDK – na komputerze bez SDK nie zadziała. Certyfikat tworzysz na komputerze deweloperskim i kopiujesz `cert.pfx` razem z folderem `publish`.
 - Certyfikat jest wystawiony na `localhost`, więc telefon pokaże ostrzeżenie – zaakceptuj je raz.
 - `cert.pfx` zawiera klucz prywatny: nie wysyłaj go nikomu (`*.pfx` jest w `.gitignore`).

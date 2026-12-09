@@ -59,7 +59,7 @@ public static class StartupConfigurationCheck
             {
                 problems.Add(
                     $"Kestrel:Endpoints:{endpoint.Key}:Certificate:Path – nie ma pliku certyfikatu {fullPath}. " +
-                    "Utwórz go skryptem UTWORZ-CERTYFIKAT.bat na komputerze z .NET SDK i skopiuj obok .exe.");
+                    "Utwórz go skryptem scripts\\UTWORZ-CERTYFIKAT.bat na komputerze z .NET SDK i skopiuj obok .exe.");
             }
 
             var certificatePassword = endpoint["Certificate:Password"];
@@ -67,7 +67,7 @@ public static class StartupConfigurationCheck
             {
                 problems.Add(
                     $"Kestrel:Endpoints:{endpoint.Key}:Certificate:Password – zawiera przykładową wartość ze wzoru, " +
-                    "wpisz hasło podane w UTWORZ-CERTYFIKAT.bat.");
+                    "wpisz hasło podane w scripts\\UTWORZ-CERTYFIKAT.bat.");
             }
         }
 
